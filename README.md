@@ -62,16 +62,32 @@ ai-connector-builder/
 │   └── results/             # DuckDB writer and queries
 ├── console/                 # Connector Review Console prototype (Streamlit)
 ├── report/                  # Static charts and findings report
-├── tests/                   # pytest
+├── tests/
+│   ├── unit/                # Scoring, tagging, trust checks
+│   ├── grader/              # "Test the tester": reference + deliberately broken manifests
+│   ├── mock_api/            # Pagination styles and last-page signals
+│   ├── integration/         # One full trial with a recorded LLM response (offline)
+│   └── fixtures/            # broken_manifests/, llm_responses/
 ├── runs/                    # Per-run prompts, outputs, manifests (gitignored)
+├── .github/workflows/ci.yml # ruff + pytest on every PR (no live API/LLM calls)
+├── docker-compose.yml       # Mock API + harness, one-command reproduction
 ├── .env.example             # Required API keys (never commit real ones)
 └── pyproject.toml
 ```
 
+## Stack
+
+| Layer | Choice |
+|-------|--------|
+| Backend | Python pipeline, FastAPI mock API, DuckDB |
+| Frontend | Streamlit Review Console (prototype) |
+| Infra | Local + Docker Compose; GitHub Actions CI; optional Streamlit Cloud demo |
+| Testing | pytest: unit, grader ("test the tester"), mock API, offline integration |
+
 ## Docs
 
 - [Product brief](docs/product-brief.md): problem, solution, value, hypotheses, scope, milestones
-- [Technical architecture](docs/architecture.md): pipeline, scoring, trust checks, results schema
+- [Technical architecture](docs/architecture.md): pipeline, scoring, trust checks, infra, testing
 - [Design decisions](docs/design-decisions.md): every key choice, options considered, and why
 
 ## Roadmap

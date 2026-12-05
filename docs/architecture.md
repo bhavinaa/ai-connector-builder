@@ -134,10 +134,40 @@ tokens_in, tokens_out, est_cost_usd (list price), latency_seconds`
 ## 8. Tech stack
 
 Python 3.11+, `airbyte-cdk` (pinned), FastAPI + uvicorn (mock API), DuckDB, matplotlib or
-Altair for charts, Streamlit (Review Console), pytest, ruff, pre-commit, GitHub Actions for lint
+Altair for charts, Streamlit (Review Console), pytest, ruff, Docker Compose, pre-commit, GitHub Actions for lint
 and tests.
 
-## 9. Repo layout
+## 9. Infrastructure
+
+Everything runs on a laptop; no cloud servers (DD-27).
+
+| Layer | What | Notes |
+|-------|------|-------|
+| Backend | Python harness (pipeline, scoring, trust checks), FastAPI mock API, DuckDB file | The only stateful piece is `results.duckdb` plus `runs/` |
+| Frontend | Streamlit Review Console | Python only; reads DuckDB and `runs/` |
+| Local services | `docker-compose.yml` starts the mock API and the harness | One command to reproduce a run |
+| CI | GitHub Actions: ruff + pytest on every PR | No live API or LLM calls in CI |
+| Secrets | API keys from environment variables; `.env.example` documents them | Never committed; CI needs none |
+| Demo hosting (optional) | Read-only console on Streamlit Community Cloud, reading a published results file | Public demo link; no live LLM calls |
+
+## 10. Testing strategy
+
+The grader must be trustworthy before any model is graded.
+
+| Test type | What it checks | Runs in CI |
+|-----------|----------------|------------|
+| Unit | Level scoring, failure tagging, each trust check, on small fixed inputs | Yes |
+| Test the tester | Every reference manifest reaches Level 3 against its target; deliberately broken manifests (no paginator, wrong record path, duplicated pages, wrong value units) get the expected level, tags and trust flags | Yes (mock targets); real targets run manually |
+| Mock API | Each pagination style returns correct pages and a correct last-page signal; seeded data is deterministic | Yes |
+| Integration | One full trial end to end against the mock API using a recorded LLM response (no network) | Yes |
+| Ground-truth cross-check | Ground-truth script and reference manifest return the same IDs; if not, one of them is wrong | Manual, before experiments |
+| Tag audit | Owner hand-checks 20–30 rule-assigned failure tags and reports agreement | Manual, week 4 |
+
+**Planned test layout:** `tests/unit/`, `tests/grader/` (reference and broken manifests in
+`tests/fixtures/broken_manifests/`), `tests/mock_api/`, `tests/integration/` (recorded LLM
+responses in `tests/fixtures/llm_responses/`).
+
+## 11. Repo layout
 
 See the README for the annotated folder structure.
 

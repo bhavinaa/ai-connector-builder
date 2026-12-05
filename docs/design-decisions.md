@@ -3,7 +3,7 @@
 Each entry: the decision, options considered, the choice, and why. Status is **Accepted** or
 **Pending** (needs owner sign-off). v2 adds DD-16 to DD-24 and revises DD-04, DD-05, DD-08 and
 DD-15 after a 3-reviewer plan review (Stripe, Google, Anthropic data/ML engineer personas). DD-25
-sets the eval lineup and settles DD-15. DD-26 adds the Review Console and revises DD-24.
+sets the eval lineup and settles DD-15. DD-26 adds the Review Console and revises DD-24. DD-27 and DD-28 set infra and testing.
 
 ---
 
@@ -165,6 +165,22 @@ at a time: manifest, level reached, trust flags, records preview, and approve / 
 **Why:** A charts dashboard repeats the report. A review console is the product the PRD
 proposes, so users can test it (time to decision, which flags they trust) and the demo shows the
 product instead of a chart. Building it last keeps it from eating time from the core loop.
+
+### DD-27: Python-only stack, local infrastructure
+**Status:** Accepted
+**Options:** (a) separate React frontend + hosted backend in the cloud; (b) Python-only
+(Streamlit + FastAPI + DuckDB), run locally with Docker Compose, CI on GitHub Actions.
+**Choice:** (b).
+**Why:** The value is the evaluation, not the web stack. A separate frontend and cloud hosting
+would cost weeks and add nothing to the findings. Local + Docker keeps runs reproducible; an
+optional read-only Streamlit Cloud deploy covers the public demo.
+
+### DD-28: Test the grader before grading models
+**Status:** Accepted
+**Choice:** Reference manifests must reach Level 3, and a library of deliberately broken
+manifests must receive the expected level, tags and trust flags, in CI (architecture §10).
+**Why:** If the grader is wrong, every result is wrong. This is the first question a skeptical
+interviewer asks.
 
 ---
 
