@@ -1,0 +1,57 @@
+{
+  "api_name": "mock_billing",
+  "ids": [
+    "pat_0001",
+    "pat_0002",
+    "pat_0003",
+    "pat_0004",
+    "pat_0005",
+    "pat_0006",
+    "pat_0007",
+    "pat_0008",
+    "pat_0009",
+    "pat_0010",
+    "pat_0011",
+    "pat_0012",
+    "pat_0013",
+    "pat_0014",
+    "pat_0015",
+    "pat_0016",
+    "pat_0017",
+    "pat_0018",
+    "pat_0019",
+    "pat_0020",
+    "pat_0021",
+    "pat_0022",
+    "pat_0023"
+  ],
+  "count": 23,
+  "pages_expected": 5,
+  "spot_checks": {
+    "pat_0001": {
+      "patron_ref": "pat_0001",
+      "amount_minor": 26026,
+      "signup_epoch": 1704402572,
+      "standing": "canceled"
+    },
+    "pat_0012": {
+      "patron_ref": "pat_0012",
+      "amount_minor": 15022,
+      "signup_epoch": 1707205354,
+      "standing": "canceled"
+    },
+    "pat_0023": {
+      "patron_ref": "pat_0023",
+      "amount_minor": 75089,
+      "signup_epoch": 1710114309,
+      "standing": "trialing"
+    }
+  },
+  "required_fields": {
+    "patron_ref": "string",
+    "amount_minor": "integer",
+    "signup_epoch": "integer",
+    "standing": "string"
+  },
+  "collected_at": "2026-12-05T16:07:02+00:00"
+}

@@ -1,0 +1,59 @@
+{
+  "api_name": "mock_crm",
+  "ids": [
+    "acc-fd66c1dee1",
+    "acc-6caf4de178",
+    "acc-1531c80566",
+    "acc-6d79b699ae",
+    "acc-6ccbbd57bb",
+    "acc-2ca3958f94",
+    "acc-e105bee40f",
+    "acc-012fc0b626",
+    "acc-8df77f527e",
+    "acc-1d1accfb94",
+    "acc-c3879f387b",
+    "acc-16faa7672b",
+    "acc-65e01a9a64",
+    "acc-9ca42c1eb4",
+    "acc-5686dbe796",
+    "acc-0ba627a96b",
+    "acc-cbdc8622b7"
+  ],
+  "count": 17,
+  "pages_expected": 4,
+  "spot_checks": {
+    "acc-fd66c1dee1": {
+      "uid": "acc-fd66c1dee1",
+      "props": {
+        "org_name": "Iris Co",
+        "seat_count": 104,
+        "tier": "starter"
+      },
+      "created_iso": "2024-01-06T13:09:00Z"
+    },
+    "acc-8df77f527e": {
+      "uid": "acc-8df77f527e",
+      "props": {
+        "org_name": "Harbor Group",
+        "seat_count": 43,
+        "tier": "starter"
+      },
+      "created_iso": "2024-02-15T18:26:00Z"
+    },
+    "acc-cbdc8622b7": {
+      "uid": "acc-cbdc8622b7",
+      "props": {
+        "org_name": "Delta Group",
+        "seat_count": 360,
+        "tier": "free"
+      },
+      "created_iso": "2024-03-26T20:14:00Z"
+    }
+  },
+  "required_fields": {
+    "uid": "string",
+    "props": "object",
+    "created_iso": "string"
+  },
+  "collected_at": "2026-12-05T16:07:03+00:00"
+}

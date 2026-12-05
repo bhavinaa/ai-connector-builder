@@ -1,0 +1,65 @@
+{
+  "api_name": "mock_tickets",
+  "ids": [
+    "HD-C023A4",
+    "HD-F20556",
+    "HD-D818A6",
+    "HD-3DED5C",
+    "HD-90AB86",
+    "HD-7D8896",
+    "HD-B2E0FD",
+    "HD-B189D9",
+    "HD-5228D3",
+    "HD-475D68",
+    "HD-2324D4",
+    "HD-3E3EFF",
+    "HD-FD8B2E",
+    "HD-31DB14",
+    "HD-F06902",
+    "HD-40737A",
+    "HD-FDF700",
+    "HD-67EC08",
+    "HD-82EBBD",
+    "HD-BD1D4E",
+    "HD-EA5DE5",
+    "HD-82F27C",
+    "HD-04F694",
+    "HD-F49743",
+    "HD-80D696",
+    "HD-AFD5A9",
+    "HD-8249AF",
+    "HD-C5C343",
+    "HD-83FA68",
+    "HD-05FC62",
+    "HD-AB13DC"
+  ],
+  "count": 31,
+  "pages_expected": 7,
+  "spot_checks": {
+    "HD-C023A4": {
+      "case_key": "HD-C023A4",
+      "headline": "Slow dashboard #1",
+      "urgency": 1,
+      "opened_at": "2024-01-01T07:05:00Z"
+    },
+    "HD-40737A": {
+      "case_key": "HD-40737A",
+      "headline": "Login fails #16",
+      "urgency": 1,
+      "opened_at": "2024-01-05T16:56:00Z"
+    },
+    "HD-AB13DC": {
+      "case_key": "HD-AB13DC",
+      "headline": "Export broken #31",
+      "urgency": 1,
+      "opened_at": "2024-01-10T01:44:00Z"
+    }
+  },
+  "required_fields": {
+    "case_key": "string",
+    "headline": "string",
+    "urgency": "integer",
+    "opened_at": "string"
+  },
+  "collected_at": "2026-12-05T16:07:03+00:00"
+}

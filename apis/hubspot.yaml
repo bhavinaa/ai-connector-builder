@@ -1,0 +1,24 @@
+# HubSpot contacts (free developer test account). Facts from
+# https://developers.hubspot.com/docs/api-reference/crm-contacts-v3/basic/get-crm-v3-objects-contacts
+name: hubspot
+group: well_known
+category: crm
+is_mock: false
+in_airbyte_catalog: true
+docs_path: apis/docs/hubspot.md
+endpoint: /crm/v3/objects/contacts
+stream_name: contacts
+page_size: 5
+query_params:
+  # Bounded by the test account's contents: seed at least 11 contacts and keep them fixed.
+  archived: false
+  properties: email,firstname,lastname
+secret_env: HUBSPOT_ACCESS_TOKEN
+expected:
+  base_url: https://api.hubapi.com
+  auth_type: bearer  # private app access token
+  pagination_style: cursor
+  record_path: [results]
+  primary_key: id
+  cursor_field: paging.next.after
+notes: Opaque cursor in paging.next.after; paging is absent on the last page. Fields nested in properties.

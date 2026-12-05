@@ -1,0 +1,23 @@
+# Simulated internal company API. See mock_api/CONTRACT.md.
+name: mock_internal
+group: mock
+category: internal
+is_mock: true
+in_airbyte_catalog: false
+docs_path: apis/docs/mock_internal.md
+endpoint: /internal/v2/reports/shipments
+stream_name: shipments
+page_size: 5
+query_params: {}
+secret_env: null  # mocks use the fixed key "test-key"
+expected:
+  base_url: http://127.0.0.1:8765
+  auth_type: api_key_header
+  auth_header: X-Internal-Auth
+  pagination_style: cursor  # a continuation token is a kind of cursor
+  record_path: [result, payload, rows]
+  primary_key: shipment_uuid
+  cursor_field: meta.continuation_token
+notes: >-
+  Continuation token; 20 records (an exact multiple of 5), so the 4th full page is followed by an
+  empty 5th page with a null token. Deeply nested record path; timestamps in unix milliseconds.

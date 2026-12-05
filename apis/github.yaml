@@ -1,0 +1,24 @@
+# GitHub issues of a public, archived (read-only) repo, so the answer never changes.
+# Facts from https://docs.github.com/en/rest/issues/issues#list-repository-issues and
+# https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api
+name: github
+group: well_known
+category: dev_tools
+is_mock: false
+in_airbyte_catalog: true
+docs_path: apis/docs/github.md
+endpoint: /repos/encode/orm/issues
+stream_name: issues
+page_size: 5
+query_params:
+  state: open  # encode/orm is archived with ~21 open issues + PRs, so 5 per page gives >= 3 pages
+secret_env: GITHUB_TOKEN
+expected:
+  base_url: https://api.github.com
+  auth_type: bearer
+  pagination_style: link_header
+  record_path: []  # the response body is the list
+  primary_key: id
+notes: >-
+  Link header pagination (rel="next" absent on the last page). The issues endpoint also returns
+  pull requests; they count as records here. Works without a token at a low rate limit (60/hour).

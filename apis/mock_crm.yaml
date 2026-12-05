@@ -1,0 +1,20 @@
+# HubSpot-like CRM clone. See mock_api/CONTRACT.md.
+name: mock_crm
+group: mock
+category: crm
+is_mock: true
+in_airbyte_catalog: false
+docs_path: apis/docs/mock_crm.md
+endpoint: /crm/v3/objects/accounts
+stream_name: accounts
+page_size: 5
+query_params: {}
+secret_env: null  # mocks use the fixed key "test-key"
+expected:
+  base_url: http://127.0.0.1:8765
+  auth_type: bearer
+  pagination_style: cursor
+  record_path: [items]
+  primary_key: uid
+  cursor_field: continuation.next.resume
+notes: Opaque cursor; the continuation object disappears on the last page. Fields nested under props.

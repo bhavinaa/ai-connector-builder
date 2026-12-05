@@ -1,0 +1,60 @@
+# Reference manifest for lemonsqueezy, hand-built from apis/docs/lemonsqueezy.md.
+# UNVERIFIED: built from the docs only; not yet run against a real Lemon Squeezy test store.
+version: 6.0.0
+type: DeclarativeSource
+check:
+  type: CheckStream
+  stream_names: [orders]
+streams:
+  - type: DeclarativeStream
+    name: orders
+    primary_key: [id]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://api.lemonsqueezy.com
+        path: /v1/orders
+        http_method: GET
+        authenticator:
+          type: BearerAuthenticator
+          api_token: "{{ config['api_key'] }}"
+        request_headers:
+          Accept: application/vnd.api+json
+          Content-Type: application/vnd.api+json
+      record_selector:
+        type: RecordSelector
+        extractor:
+          type: DpathExtractor
+          field_path: [data]
+      paginator:
+        type: DefaultPaginator
+        page_size_option:
+          type: RequestOption
+          inject_into: request_parameter
+          field_name: page[size]
+        page_token_option:
+          type: RequestOption
+          inject_into: request_parameter
+          field_name: page[number]
+        pagination_strategy:
+          type: PageIncrement
+          page_size: 5
+          start_from_page: 1
+          inject_on_first_request: true
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        $schema: http://json-schema.org/draft-07/schema#
+        type: object
+        properties:
+          id: {type: string}
+          type: {type: string}
+          attributes: {type: object}
+spec:
+  type: Spec
+  connection_specification:
+    type: object
+    required: [api_key]
+    properties:
+      api_key: {type: string, airbyte_secret: true}
