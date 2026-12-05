@@ -109,12 +109,31 @@ def run(
     store = ResultsStore(results)
     run_id = new_run_id()
     typer.echo(f"run_id {run_id}")
+    prices = _prices_from_experiments(model)
     for repeat_index in range(repeat):
         try:
-            rows = _run_one(cfg, model, context_mode, repeat_index, run_id, store, runs_dir, cache)
+            rows = _run_one(
+                cfg, model, context_mode, repeat_index, run_id, store, runs_dir, cache, prices
+            )
         except MissingSecretError as exc:
             raise typer.Exit(code=_fail(str(exc))) from exc
         typer.echo(_summary(rows))
+
+
+def _model_prices(entry: dict[str, Any]) -> dict | None:
+    """{model_id: (in, out)} from one experiments.yaml model entry, or None."""
+    price = entry.get("price_per_million")
+    return {parse_model_spec(entry["name"])[1]: tuple(price)} if price else None
+
+
+def _prices_from_experiments(model_spec: str) -> dict | None:
+    """List price for a model if experiments.yaml names it, so `run` logs cost like `run-all`."""
+    if not DEFAULT_EXPERIMENTS.exists():
+        return None
+    for entry in yaml.safe_load(DEFAULT_EXPERIMENTS.read_text()).get("models", []):
+        if entry.get("name") == model_spec:
+            return _model_prices(entry)
+    return None
 
 
 def _fail(message: str) -> int:
@@ -156,9 +175,7 @@ def run_all(
         cfg = load_api(api_name)
         for entry in plan["models"]:
             spec = entry["name"]
-            _, model_id = parse_model_spec(spec)
-            price = entry.get("price_per_million")
-            prices = {model_id: tuple(price)} if price else None
+            prices = _model_prices(entry)
             for context_mode in plan["context_modes"]:
                 for repeat_index in range(plan["repeats"]):
                     try:

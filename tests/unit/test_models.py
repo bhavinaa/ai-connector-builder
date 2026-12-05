@@ -130,10 +130,12 @@ def test_cache_key_includes_repeat_index():
 
 def test_cached_model_reuses_only_same_repeat(tmp_path):
     inner = _CountingModel()
-    first = CachedModel(inner, repeat_index=0, cache_dir=tmp_path)
-    assert first.complete("p", "m").text == "reply 1"
-    assert first.complete("p", "m").text == "reply 1"  # served from disk
-    assert inner.calls == 1 and first.hits == 1
+    assert CachedModel(inner, repeat_index=0, cache_dir=tmp_path).complete("p", "m").text == (
+        "reply 1"
+    )
+    rerun = CachedModel(inner, repeat_index=0, cache_dir=tmp_path)
+    assert rerun.complete("p", "m").text == "reply 1"  # served from disk
+    assert inner.calls == 1 and rerun.hits == 1
 
     second_repeat = CachedModel(inner, repeat_index=1, cache_dir=tmp_path)
     assert second_repeat.complete("p", "m").text == "reply 2"  # independent sample
