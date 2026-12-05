@@ -21,6 +21,7 @@ streams:
           api_token: "{{ config['api_key'] }}"
         request_headers:
           Accept: application/vnd.api+json
+          Content-Type: application/vnd.api+json
       record_selector:
         type: RecordSelector
         extractor:
