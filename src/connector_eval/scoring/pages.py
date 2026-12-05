@@ -100,16 +100,21 @@ def says_more(response: dict[str, Any]) -> bool | None:
 def terminal_page_reached(responses: list[dict[str, Any]], page_size: int) -> bool | None:
     """Did the read end on a page that signals "this is the last page"?
 
-    The last page is terminal when it says so explicitly, or (when it says nothing) when it is
-    shorter than the page size. Returns None when no responses were captured.
+    The last page is terminal when it says so explicitly, when earlier pages had a next
+    link/cursor and the last one dropped it, or (when nothing is said) when it is shorter than
+    the pages before it (or than `page_size` for a single-page read). Returns None when no
+    responses were captured.
     """
     if not responses:
         return None
-    last = responses[-1]
+    last, earlier = responses[-1], responses[:-1]
     more = says_more(last)
     if more is not None:
         return not more
-    return len(page_records(body_of(last))) < page_size
+    if any(says_more(r) for r in earlier):
+        return True  # the "more" signal disappeared on the last page
+    size = observed_page_size(earlier, page_size) if earlier else page_size
+    return len(page_records(body_of(last))) < size
 
 
 def reported_total(responses: list[dict[str, Any]]) -> int | None:

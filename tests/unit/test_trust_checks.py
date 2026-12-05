@@ -152,3 +152,16 @@ def test_duplicates_with_nested_primary_key():
     fired, result = _fired(run, manifest, facts=None)
     assert "duplicates" in fired
     assert result.details["duplicate_keys"] == ["r01"]
+
+
+def test_terminal_page_when_next_signal_disappears_or_page_size_differs():
+    from connector_eval.scoring.pages import terminal_page_reached
+
+    def page(n, **extra):
+        return {"headers": {}, "body": {"data": [{"id": i} for i in range(n)], **extra}}
+
+    # Full last page, but the cursor key that earlier pages carried is gone: terminal.
+    assert terminal_page_reached([page(5, next_cursor="a"), page(5)], 5) is True
+    # Connector asked for 10 per page; a last page of 6 is short even though 6 > 5.
+    assert terminal_page_reached([page(10), page(10), page(6)], 5) is True
+    assert terminal_page_reached([page(10), page(10)], 5) is False
