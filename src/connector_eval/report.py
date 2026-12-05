@@ -209,7 +209,7 @@ def _charts(df: pd.DataFrame, out: Path) -> list[str]:
         ("api_group", "api_group.png", "Level 3 rate: well-known vs long-tail vs mock (H4)"),
     ):
         table = rate_by(df, column).pivot(index="model", columns=column, values="l3_rate")
-        table = table.reset_index().fillna(0)
+        table = table.reset_index()  # NaN (no trials in that group) draws no bar, not a 0
         fig, ax = plt.subplots(figsize=(8, 4))
         _grouped_bars(ax, table, "model", [c for c in table.columns if c != "model"])
         ax.set_ylim(0, 1)
