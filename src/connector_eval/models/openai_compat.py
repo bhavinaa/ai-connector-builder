@@ -64,7 +64,6 @@ class OpenAICompatibleModel:
         usage = data.get("usage") or {}
         tokens_in = int(usage.get("prompt_tokens") or 0)
         tokens_out = int(usage.get("completion_tokens") or 0)
-        price_in, price_out = self.prices.get(model, (0.0, 0.0))
         return Completion(
             text=text,
             model=model,
@@ -73,8 +72,13 @@ class OpenAICompatibleModel:
             tokens_in=tokens_in,
             tokens_out=tokens_out,
             latency_seconds=latency,
-            est_cost_usd=(tokens_in * price_in + tokens_out * price_out) / 1_000_000,
+            est_cost_usd=self.estimate_cost(model, tokens_in, tokens_out),
         )
+
+    def estimate_cost(self, model: str, tokens_in: int, tokens_out: int) -> float:
+        """List-price cost in USD; 0 for models without a configured price."""
+        price_in, price_out = self.prices.get(model, (0.0, 0.0))
+        return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
 
 
 def openrouter(prices: dict[str, tuple[float, float]] | None = None) -> OpenAICompatibleModel:
