@@ -176,3 +176,11 @@ def test_null_is_allowed_for_any_type():
     assert json_type_ok(None, "string")
     assert json_type_ok(None, "integer")
     assert not json_type_ok(5, "string")
+
+
+def test_level_3_flag_is_false_when_level_2_fails():
+    run = make_run()
+    run.records[0]["amount"] = 999  # r01 spot check fails, IDs still all match
+    result = score(run, make_gt(), make_cfg(), make_manifest())
+    assert result.level_reached == 1
+    assert result.levels[2] is False and result.levels[3] is False

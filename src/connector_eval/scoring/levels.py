@@ -222,7 +222,8 @@ def score(run: RunResult, gt: GroundTruth, cfg: ApiConfig, manifest: dict) -> Sc
         details["note"] = "stream not found in manifest"
     for cause in l3_causes:
         add(cause)
-    levels[3] = not (
+    # Levels are cumulative: Level 3 only counts when Level 2 passed too.
+    levels[3] = levels[2] and not (
         missing_ids or extra_ids or duplicate_ids or run.hit_page_cap or terminal is False
     )
 
