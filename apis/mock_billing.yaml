@@ -1,0 +1,20 @@
+# Example target config. One file per target; see ApiConfig in src/connector_eval/types.py.
+name: mock_billing
+group: mock
+category: payments
+is_mock: true
+in_airbyte_catalog: false
+docs_path: apis/docs/mock_billing.md
+endpoint: /billing/v1/patrons
+stream_name: patrons
+page_size: 5
+query_params: {}
+secret_env: null  # mocks use the fixed key "test-key"
+expected:
+  base_url: http://127.0.0.1:8765
+  auth_type: bearer
+  pagination_style: cursor
+  record_path: [entries]
+  primary_key: patron_ref
+  cursor_field: patron_ref
+notes: Stripe-like clone with renamed fields. Cursor is the last record's ID.
