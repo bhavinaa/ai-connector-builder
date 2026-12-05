@@ -1,4 +1,4 @@
-"""One full trial end to end, offline: recorded LLM replies against a local stand-in API.
+"""One full trial end to end, offline: recorded LLM replies against the local mock API.
 
 The first generated manifest uses the wrong auth header (401); the repair loop fixes it.
 """
@@ -15,33 +15,25 @@ from typer.testing import CliRunner
 from connector_eval import cli
 from connector_eval.models import ReplayModel
 from connector_eval.pipeline import ScoringHooks, TrialSettings, run_trial
+from connector_eval.pipeline.trial import load_ground_truth
 from connector_eval.results import ResultsStore
-from connector_eval.types import REPO_ROOT, ApiConfig, GroundTruth, ScoreResult, TrustResult
+from connector_eval.types import REPO_ROOT, ApiConfig, ScoreResult, TrustResult
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "llm_responses"
+DEFAULT_URL = "http://127.0.0.1:8765"  # base URL written in the mock docs
 
 
 def _config(base_url: str, tmp_path: Path) -> ApiConfig:
+    """The real mock_billing config, pointed at wherever the mock_api fixture is running."""
     cfg = ApiConfig.load(REPO_ROOT / "apis" / "mock_billing.yaml")
-    docs = tmp_path / "mock_billing_docs.md"
-    docs.write_text(
-        (FIXTURES / "mock_billing_docs.md").read_text().replace("__BASE_URL__", base_url)
-    )
+    docs = tmp_path / "mock_billing.md"
+    docs.write_text((REPO_ROOT / cfg.docs_path).read_text().replace(DEFAULT_URL, base_url))
     expected = dataclasses.replace(cfg.expected, base_url=base_url)
     return dataclasses.replace(cfg, docs_path=str(docs), expected=expected)
 
 
-def _ground_truth() -> GroundTruth:
-    ids = [f"pat_{i:04d}" for i in range(1, 24)]
-    return GroundTruth(
-        api_name="mock_billing",
-        ids=ids,
-        count=23,
-        pages_expected=5,
-        spot_checks={"pat_0003": {"amount_minor": 1003}},
-        required_fields={"patron_ref": "string", "amount_minor": "integer"},
-        collected_at="2026-01-01T00:00:00Z",
-    )
+def _replay(base_url: str) -> ReplayModel:
+    return ReplayModel.from_file(FIXTURES / "mock_billing_repair.yaml", {"__BASE_URL__": base_url})
 
 
 def _stub_score(run, gt, cfg, manifest) -> ScoreResult:
@@ -68,16 +60,20 @@ def _stub_trust(run, cfg, manifest, facts) -> TrustResult:
 STUB_HOOKS = ScoringHooks(score=_stub_score, trust=_stub_trust, fix_effort=lambda m, r: 0)
 
 
-def test_full_trial_repairs_bad_first_attempt(billing_server, tmp_path):
-    cfg = _config(billing_server, tmp_path)
-    model = ReplayModel.from_file(
-        FIXTURES / "mock_billing_repair.yaml", {"__BASE_URL__": billing_server}
-    )
+def test_full_trial_repairs_bad_first_attempt(mock_api, tmp_path):
+    cfg = _config(mock_api.base_url, tmp_path)
+    model = _replay(mock_api.base_url)
     store = ResultsStore(tmp_path / "results.duckdb")
     settings = TrialSettings(run_id="run_test", runs_dir=tmp_path / "runs")
 
     rows = run_trial(
-        cfg, "replay", model, settings, store=store, ground_truth=_ground_truth(), hooks=STUB_HOOKS
+        cfg,
+        "replay",
+        model,
+        settings,
+        store=store,
+        ground_truth=load_ground_truth(cfg),
+        hooks=STUB_HOOKS,
     )
 
     # Attempt 1: wrong auth header -> loud 401 failure. Attempt 2: repaired -> Level 3.
@@ -125,19 +121,17 @@ def test_full_trial_repairs_bad_first_attempt(billing_server, tmp_path):
     )
 
 
-def test_trial_without_scoring_hooks_leaves_levels_empty(billing_server, tmp_path):
-    cfg = _config(billing_server, tmp_path)
-    model = ReplayModel.from_file(
-        FIXTURES / "mock_billing_repair.yaml", {"__BASE_URL__": billing_server}
-    )
+def test_trial_without_scoring_hooks_leaves_levels_empty(mock_api, tmp_path):
+    cfg = _config(mock_api.base_url, tmp_path)
+    model = _replay(mock_api.base_url)
     rows = run_trial(
         cfg, "replay", model, TrialSettings(run_id="r", runs_dir=tmp_path), hooks=ScoringHooks()
     )
     assert rows[-1].records_returned == 23 and rows[-1].level_reached is None
 
 
-def test_provider_error_is_logged_separately(billing_server, tmp_path):
-    cfg = _config(billing_server, tmp_path)
+def test_provider_error_is_logged_separately(mock_api, tmp_path):
+    cfg = _config(mock_api.base_url, tmp_path)
     model = ReplayModel([])  # no recorded replies: the first call raises ProviderError
     store = ResultsStore(tmp_path / "results.duckdb")
     rows = run_trial(
@@ -147,11 +141,9 @@ def test_provider_error_is_logged_separately(billing_server, tmp_path):
     assert rows[0].failure_causes == ["provider_error"] and rows[0].level_reached is None
 
 
-def test_cli_run_end_to_end(billing_server, tmp_path, monkeypatch):
-    cfg = _config(billing_server, tmp_path)
-    model = ReplayModel.from_file(
-        FIXTURES / "mock_billing_repair.yaml", {"__BASE_URL__": billing_server}
-    )
+def test_cli_run_end_to_end(mock_api, tmp_path, monkeypatch):
+    cfg = _config(mock_api.base_url, tmp_path)
+    model = _replay(mock_api.base_url)
     monkeypatch.setattr(cli, "load_api", lambda name: cfg)
     monkeypatch.setattr(cli, "build_adapter", lambda spec, i, cache, prices=None: ("replay", model))
     db = tmp_path / "results.duckdb"
@@ -175,7 +167,7 @@ def test_cli_run_end_to_end(billing_server, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("mode", ["few_shot"])
-def test_few_shot_never_includes_own_reference(billing_server, tmp_path, monkeypatch, mode):
+def test_few_shot_never_includes_own_reference(mock_api, tmp_path, monkeypatch, mode):
     refs = tmp_path / "refs"
     refs.mkdir()
     for name in ["mock_billing", "mock_crm", "mock_orders"]:
@@ -185,10 +177,8 @@ def test_few_shot_never_includes_own_reference(billing_server, tmp_path, monkeyp
     monkeypatch.setattr(
         trial, "select_few_shot", lambda cfg: generate.select_few_shot(cfg, reference_dir=refs)
     )
-    cfg = _config(billing_server, tmp_path)
-    model = ReplayModel.from_file(
-        FIXTURES / "mock_billing_repair.yaml", {"__BASE_URL__": billing_server}
-    )
+    cfg = _config(mock_api.base_url, tmp_path)
+    model = _replay(mock_api.base_url)
     rows = run_trial(
         cfg,
         "replay",

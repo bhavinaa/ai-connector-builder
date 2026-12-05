@@ -1,5 +1,5 @@
 # Recorded replies for one mock_billing trial. The first manifest sends the key in the wrong
-# header (401), the repair fixes it. __BASE_URL__ is replaced by the test server's URL.
+# header (401), the repair fixes it. __BASE_URL__ is replaced by the mock API fixture URL.
 model: replay-model-2026-01
 responses:
   - stage: understand
