@@ -42,8 +42,10 @@ _YAML_ERROR = re.compile(
 
 def json_type_ok(value: Any, expected: str) -> bool:
     """Is `value` of JSON type `expected` ("string", "integer", "number", ...)?"""
+    # Nulls are allowed for any type: ground truth records a field's first non-null type, and
+    # fields that are always null are caught separately (always_null_fields).
     if value is None:
-        return expected == "null"
+        return True
     checks = {
         "string": lambda v: isinstance(v, str),
         # bool is a subclass of int in Python, so rule it out explicitly

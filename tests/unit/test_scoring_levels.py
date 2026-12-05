@@ -170,3 +170,9 @@ def test_nested_primary_key_paths():
     records = [{"id": {"record_id": "a"}}, {"id": {"record_id": "a"}}, {"id": "flat"}]
     assert record_ids(records, "id.record_id") == ["a", "a"]
     assert get_field({"id": None}, "id.record_id") == (False, None)
+
+
+def test_null_is_allowed_for_any_type():
+    assert json_type_ok(None, "string")
+    assert json_type_ok(None, "integer")
+    assert not json_type_ok(5, "string")
