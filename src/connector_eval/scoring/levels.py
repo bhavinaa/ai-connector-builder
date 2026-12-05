@@ -211,8 +211,13 @@ def score(run: RunResult, gt: GroundTruth, cfg: ApiConfig, manifest: dict) -> Sc
         pages_expected=gt.pages_expected,
         hit_page_cap=run.hit_page_cap,
     )
+    # DD-18: the bounded query must span at least 3 pages, so pagination is really exercised.
+    # A read that got every ID in fewer pages ignored the forced small page size.
+    pages = run.pages_fetched or len(run.responses)
+    too_few_pages = 0 < pages < min(3, gt.pages_expected)
+    details["too_few_pages"] = too_few_pages
     l3_causes: list[FailureCause] = []
-    if duplicate_ids or run.hit_page_cap or terminal is False:
+    if duplicate_ids or run.hit_page_cap or terminal is False or too_few_pages:
         l3_causes.append("pagination")
     if missing_ids and "record_selection" not in causes:
         l3_causes.append("pagination")
@@ -224,7 +229,12 @@ def score(run: RunResult, gt: GroundTruth, cfg: ApiConfig, manifest: dict) -> Sc
         add(cause)
     # Levels are cumulative: Level 3 only counts when Level 2 passed too.
     levels[3] = levels[2] and not (
-        missing_ids or extra_ids or duplicate_ids or run.hit_page_cap or terminal is False
+        missing_ids
+        or extra_ids
+        or duplicate_ids
+        or run.hit_page_cap
+        or terminal is False
+        or too_few_pages
     )
 
     level_reached = 1

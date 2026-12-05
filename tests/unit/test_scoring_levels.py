@@ -184,3 +184,11 @@ def test_level_3_flag_is_false_when_level_2_fails():
     result = score(run, make_gt(), make_cfg(), make_manifest())
     assert result.level_reached == 1
     assert result.levels[2] is False and result.levels[3] is False
+
+
+def test_all_ids_on_one_page_is_not_level_3():
+    run = make_run(pages=[IDS])  # one big terminal page instead of the forced 3
+    result = score(run, make_gt(), make_cfg(), make_manifest())
+    assert result.level_reached == 2
+    assert result.details["too_few_pages"] is True
+    assert "pagination" in result.failure_causes
