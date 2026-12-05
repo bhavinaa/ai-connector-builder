@@ -19,6 +19,7 @@ import threading
 import time
 from collections.abc import Iterator
 from typing import Any
+from urllib.parse import urlsplit
 
 from airbyte_cdk.logger import PRINT_BUFFER
 from airbyte_cdk.models import (
@@ -58,6 +59,10 @@ DEFAULT_SPEC = {
 
 class CapReached(Exception):
     """Raised inside the CDK's HTTP client when the page or time cap is hit."""
+
+
+class BlockedHost(Exception):
+    """Raised when a manifest tries to call a host other than the target API's."""
 
 
 def with_default_spec(manifest: dict[str, Any]) -> dict[str, Any]:
@@ -112,7 +117,10 @@ class _RequestRecorder:
     The concurrent CDK sends requests from worker threads, so state is guarded by a lock.
     """
 
-    def __init__(self, page_cap: int, time_cap_seconds: float) -> None:
+    def __init__(
+        self, page_cap: int, time_cap_seconds: float, allowed_hosts: set[str] | None = None
+    ) -> None:
+        self.allowed_hosts = allowed_hosts
         self.page_cap = page_cap
         self.time_cap_seconds = time_cap_seconds
         self.started = time.monotonic()
@@ -122,7 +130,12 @@ class _RequestRecorder:
         self.hit_time_cap = False
         self._lock = threading.Lock()
 
-    def before_request(self) -> None:
+    def before_request(self, url: str | None = None) -> None:
+        if self.allowed_hosts is not None and url is not None:
+            host = urlsplit(url).hostname
+            if host not in self.allowed_hosts:
+                # Generated manifests are untrusted: only the target API may be called.
+                raise BlockedHost(f"request to host {host!r} blocked by the harness")
         with self._lock:
             if time.monotonic() - self.started > self.time_cap_seconds:
                 self.hit_time_cap = True
@@ -168,7 +181,7 @@ class _RequestRecorder:
         original = HttpClient._send
 
         def _send(client, request, request_kwargs, *args, **kwargs):  # type: ignore[no-untyped-def]
-            _active_recorder.before_request()
+            _active_recorder.before_request(request.url)
             _record_session_responses(client._session)
             # Without a timeout, a server that stops answering would hang the whole run,
             # since the time cap is only checked between requests.
@@ -204,7 +217,7 @@ def _record_session_responses(session: Any) -> None:
         recorder = _active_recorder
         depth = getattr(_redirects, "depth", 0)
         if recorder is not None and depth > 0:
-            recorder.before_request()
+            recorder.before_request(request.url)
         position = len(recorder.responses) if recorder is not None else 0
         _redirects.depth = depth + 1
         try:
@@ -272,8 +285,12 @@ def run_manifest(
     config: dict[str, Any],
     page_cap: int = DEFAULT_PAGE_CAP,
     time_cap_seconds: float = DEFAULT_TIME_CAP_SECONDS,
+    allowed_hosts: set[str] | None = None,
 ) -> RunResult:
-    """Validate and read every stream in `manifest`, returning what happened."""
+    """Validate and read every stream in `manifest`, returning what happened.
+
+    `allowed_hosts` (e.g. {"api.stripe.com"}) blocks requests to any other host; None allows all.
+    """
     start = time.monotonic()
     manifest = with_default_spec(manifest)
     full_config = {**config, "__injected_declarative_manifest": manifest}
@@ -291,7 +308,7 @@ def run_manifest(
             validation_error=validation_error,
         )
 
-    recorder = _RequestRecorder(page_cap, time_cap_seconds)
+    recorder = _RequestRecorder(page_cap, time_cap_seconds, allowed_hosts)
     with _READ_LOCK, _quiet(), recorder.patched():
         discovered = discover(source, full_config)
         catalogs = [m for m in discovered.get_message_by_types([MessageType.CATALOG])]

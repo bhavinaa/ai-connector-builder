@@ -8,6 +8,7 @@ and run summary is saved under runs/<run_id>/<trial_id>/.
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import os
 import re
@@ -16,6 +17,7 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -81,9 +83,11 @@ def load_reference(cfg: ApiConfig) -> dict | None:
     return yaml.safe_load(path.read_text()) if path.exists() else None
 
 
-def make_trial_id(api: str, model: str, context_mode: str, repeat_index: int) -> str:
+def make_trial_id(api: str, provider: str, model: str, context_mode: str, repeat_index: int) -> str:
+    """Readable and unique: the slug is for people, the short hash keeps ids distinct."""
     model_slug = re.sub(r"[^A-Za-z0-9.-]+", "-", model).strip("-")
-    return f"{api}__{model_slug}__{context_mode}__r{repeat_index}"
+    digest = hashlib.sha256(f"{provider}:{model}".encode()).hexdigest()[:6]
+    return f"{api}__{provider}-{model_slug}-{digest}__{context_mode}__r{repeat_index}"
 
 
 class _TrialFiles:
@@ -103,7 +107,8 @@ class _TrialFiles:
 def _run_summary(run: RunResult) -> dict[str, Any]:
     """Run details for the artifact folder (records preview, not every record)."""
     return {
-        "ok": run.ok,
+        # A capped read was cut short, so it isn't a successful read.
+        "ok": run.ok and not run.hit_page_cap and not run.hit_time_cap,
         "validation_error": run.validation_error,
         "error_messages": run.error_messages,
         "records_returned": len(run.records),
@@ -138,7 +143,9 @@ def run_trial(
     hooks = hooks or ScoringHooks.load()
     reference = load_reference(cfg)
 
-    trial_id = make_trial_id(cfg.name, model, settings.context_mode, settings.repeat_index)
+    trial_id = make_trial_id(
+        cfg.name, adapter.provider, model, settings.context_mode, settings.repeat_index
+    )
     files = _TrialFiles(Path(settings.runs_dir) / settings.run_id / trial_id)
     docs = load_docs(cfg)
     files.write("docs.txt", docs.text)
@@ -262,6 +269,7 @@ def run_trial(
                 user_config,
                 page_cap=settings.page_cap,
                 time_cap_seconds=settings.time_cap_seconds,
+                allowed_hosts={urlsplit(cfg.expected.base_url).hostname},
             )
         files.write(f"{folder}/run.json", json.dumps(_run_summary(run), indent=2, default=str))
 

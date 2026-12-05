@@ -53,3 +53,12 @@ def test_link_header_is_captured(mock_api):
     assert len(run.records) == 26
     assert 'rel="next"' in run.responses[0]["link"]
     assert run.responses[-1]["link"] is None  # absent on the last page
+
+
+def test_requests_to_other_hosts_are_blocked(mock_api):
+    run = run_manifest(reference(mock_api, "mock_billing"), KEY, allowed_hosts={"api.example.com"})
+    assert not run.ok and run.records == [] and run.pages_fetched == 0
+    assert any("blocked by the harness" in m for m in run.error_messages)
+
+    allowed = run_manifest(reference(mock_api, "mock_billing"), KEY, allowed_hosts={"127.0.0.1"})
+    assert allowed.ok and len(allowed.records) == 23

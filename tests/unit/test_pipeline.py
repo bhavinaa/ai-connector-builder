@@ -130,3 +130,12 @@ def test_repair_feedback_and_retry_rules():
     assert needs_repair(capped) and "page cap" in repair_feedback(capped, 50)
     invalid = RunResult([], [], 0, False, False, 0.0, validation_error="bad field")
     assert repair_feedback(invalid, 50).endswith("bad field")
+
+
+def test_trial_ids_differ_across_providers_and_similar_names():
+    from connector_eval.pipeline import make_trial_id
+
+    a = make_trial_id("x", "groq", "org/model", "zero_shot", 0)
+    b = make_trial_id("x", "openrouter", "org/model", "zero_shot", 0)
+    c = make_trial_id("x", "groq", "org-model", "zero_shot", 0)
+    assert len({a, b, c}) == 3
