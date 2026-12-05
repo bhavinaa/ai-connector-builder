@@ -20,9 +20,7 @@ from connector_eval.scoring.trust_checks import check
 from .conftest import API_KEY, DEFAULT_MOCK_URL, capture_http, load_config, load_ground_truth
 
 CASES_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "broken_manifests"
-CASES = sorted(
-    p for p in CASES_DIR.glob("*/*.yaml") if not p.name.endswith(".expected.yaml")
-)
+CASES = sorted(p for p in CASES_DIR.glob("*/*.yaml") if not p.name.endswith(".expected.yaml"))
 
 
 def _run(path: Path, mock_url: str):

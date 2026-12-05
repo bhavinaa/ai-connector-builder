@@ -10,7 +10,6 @@ Examples:
 
 from __future__ import annotations
 
-import importlib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -212,15 +211,13 @@ def report(
         Path, typer.Option(help="Where charts and findings go")
     ] = DEFAULT_REPORT_DIR,
 ) -> None:
-    """Build static charts and the findings report from results.duckdb."""
-    try:
-        module = importlib.import_module("connector_eval.report")
-    except ImportError as exc:
-        raise typer.Exit(code=_fail("connector_eval.report is not available yet")) from exc
-    build = getattr(module, "build_report", None) or getattr(module, "main", None)
-    if build is None:
-        raise typer.Exit(code=_fail("connector_eval.report has no build_report() or main()"))
-    build(results, out_dir)
+    """Build static charts and findings.md from results.duckdb."""
+    from connector_eval.report import build  # imported here: pulls in pandas/matplotlib
+
+    if not Path(results).exists():
+        raise typer.Exit(code=_fail(f"{results} does not exist; run some trials first"))
+    path = build(results, out_dir)
+    typer.echo(f"report written to {path}")
 
 
 if __name__ == "__main__":

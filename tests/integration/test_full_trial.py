@@ -189,3 +189,43 @@ def test_few_shot_never_includes_own_reference(mock_api, tmp_path, monkeypatch, 
     assert rows[0].few_shot_examples == ["mock_crm", "mock_orders"]
     assert "reference for mock_crm" in model.prompts[1]
     assert "reference for mock_billing" not in model.prompts[1]
+
+
+def test_full_trial_with_real_scoring_hooks(mock_api, tmp_path):
+    """Same trial, scored by the real connector_eval.scoring functions."""
+    hooks = ScoringHooks.load()
+    assert hooks.score and hooks.trust and hooks.fix_effort  # all three are importable
+
+    cfg = _config(mock_api.base_url, tmp_path)
+    store = ResultsStore(tmp_path / "results.duckdb")
+    rows = run_trial(
+        cfg,
+        "replay",
+        _replay(mock_api.base_url),
+        TrialSettings(run_id="run_real", runs_dir=tmp_path / "runs"),
+        store=store,
+    )
+    first, final = store.attempts()
+    assert first["level_reached"] == 0
+    assert first["visibility"] == "loud" and first["failure_causes"]
+    assert final["level_reached"] == 3 and final["level_3"] is True
+    assert final["visibility"] is None and final["failure_causes"] == []
+    assert final["trust_signals"] and final["flagged"] is False
+    assert final["fix_effort_edits"] is not None
+    assert rows[-1].records_expected == 23
+
+
+def test_cli_report_builds_from_results(mock_api, tmp_path, monkeypatch):
+    cfg = _config(mock_api.base_url, tmp_path)
+    db = tmp_path / "results.duckdb"
+    run_trial(
+        cfg,
+        "replay",
+        _replay(mock_api.base_url),
+        TrialSettings(run_id="r", runs_dir=tmp_path / "runs"),
+        store=ResultsStore(db),
+    )
+    out = tmp_path / "report"
+    result = CliRunner().invoke(cli.app, ["report", "--results", str(db), "--out-dir", str(out)])
+    assert result.exit_code == 0, result.output
+    assert (out / "findings.md").exists()

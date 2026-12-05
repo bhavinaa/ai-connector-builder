@@ -24,13 +24,17 @@ def test_wrong_record_path_is_one_edit():
 def test_wrong_auth_header_is_one_edit():
     reference = make_manifest()
     reference["definitions"]["auth"] = {
-        "type": "ApiKeyAuthenticator", "api_token": "{{ config['api_key'] }}",
+        "type": "ApiKeyAuthenticator",
+        "api_token": "{{ config['api_key'] }}",
         "inject_into": {"type": "RequestOption", "inject_into": "header", "field_name": "X-Key"},
     }
     manifest = make_manifest()
     manifest["definitions"]["auth"] = dict(reference["definitions"]["auth"])
     manifest["definitions"]["auth"]["inject_into"] = {
-        "type": "RequestOption", "inject_into": "header", "field_name": "X-Api-Key"}
+        "type": "RequestOption",
+        "inject_into": "header",
+        "field_name": "X-Api-Key",
+    }
     assert count_edits(manifest, reference) == 1
 
 

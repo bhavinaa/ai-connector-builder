@@ -91,14 +91,16 @@ def level_funnel(df: pd.DataFrame) -> pd.DataFrame:
     """Share of trials per model that pass Level 0 (valid), and reach Level >= 1, 2, 3."""
     rows = []
     for model, g in df.groupby("model"):
-        rows.append({
-            "model": model,
-            "trials": len(g),
-            "L0 valid": g["level_0"].mean(),
-            "L1+": (g["level_reached"] >= 1).mean(),
-            "L2+": (g["level_reached"] >= 2).mean(),
-            "L3": (g["level_reached"] >= 3).mean(),
-        })
+        rows.append(
+            {
+                "model": model,
+                "trials": len(g),
+                "L0 valid": g["level_0"].mean(),
+                "L1+": (g["level_reached"] >= 1).mean(),
+                "L2+": (g["level_reached"] >= 2).mean(),
+                "L3": (g["level_reached"] >= 3).mean(),
+            }
+        )
     return pd.DataFrame(rows)
 
 
@@ -148,16 +150,20 @@ def per_api(df: pd.DataFrame) -> pd.DataFrame:
         )
         .reset_index()
     )
-    out["api_group"] = pd.Categorical(out["api_group"], GROUP_ORDER + sorted(
-        set(out["api_group"]) - set(GROUP_ORDER)))
+    out["api_group"] = pd.Categorical(
+        out["api_group"], GROUP_ORDER + sorted(set(out["api_group"]) - set(GROUP_ORDER))
+    )
     return out.sort_values(["api_group", "api_name"]).reset_index(drop=True)
 
 
 def top_causes(df: pd.DataFrame) -> pd.DataFrame:
     exploded = df[["visibility", "failure_causes"]].explode("failure_causes").dropna()
     return (
-        exploded.groupby(["failure_causes", "visibility"]).size().unstack(fill_value=0)
-        .reset_index().rename(columns={"failure_causes": "cause"})
+        exploded.groupby(["failure_causes", "visibility"])
+        .size()
+        .unstack(fill_value=0)
+        .reset_index()
+        .rename(columns={"failure_causes": "cause"})
     )
 
 
