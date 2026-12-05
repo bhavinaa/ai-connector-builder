@@ -40,6 +40,12 @@ def test_json_type_names():
     assert ground_truth.json_type(None) == "null"
 
 
+def test_field_type_skips_nulls():
+    records = [{"email": None}, {"email": "a@example.com"}]
+    assert ground_truth._field_type(records, "email") == "string"
+    assert ground_truth._field_type([{"email": None}], "email") == "null"
+
+
 def test_real_target_without_key_fails_clearly(monkeypatch):
     stripe = next(c for c in REAL if c.name == "stripe")
     monkeypatch.delenv(stripe.secret_env, raising=False)

@@ -234,6 +234,7 @@ def auth_headers(cfg: ApiConfig, api_key: str) -> dict[str, str]:
     headers = {}
     if cfg.name == "lemonsqueezy":
         headers["Accept"] = "application/vnd.api+json"
+        headers["Content-Type"] = "application/vnd.api+json"  # the docs require it on every request
     if cfg.name == "github":
         headers["Accept"] = "application/vnd.github+json"
     if not api_key:
@@ -244,6 +245,14 @@ def auth_headers(cfg: ApiConfig, api_key: str) -> dict[str, str]:
     elif cfg.expected.auth_type == "api_key_header":
         headers[cfg.expected.auth_header or "X-Api-Key"] = api_key
     return headers
+
+
+def _field_type(records: Records, field: str) -> str:
+    """JSON type of a field, from its first non-null value (nullable fields like Stripe's email)."""
+    for record in records:
+        if record.get(field) is not None:
+            return json_type(record[field])
+    return "null"
 
 
 def build_ground_truth(cfg: ApiConfig, records: Records, pages: int) -> GroundTruth:
@@ -261,7 +270,7 @@ def build_ground_truth(cfg: ApiConfig, records: Records, pages: int) -> GroundTr
         count=len(records),
         pages_expected=pages,
         spot_checks=spot_checks,
-        required_fields={f: json_type(records[0][f]) for f in fields},
+        required_fields={f: _field_type(records, f) for f in fields},
         collected_at=datetime.now(UTC).isoformat(timespec="seconds"),
     )
 
