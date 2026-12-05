@@ -29,6 +29,9 @@ apis/<name>.yaml ──► [Ingest + trim spec] ──► docs text (logged)
                          └─────────┬──────────┘
                                    ▼
                             results.duckdb ──► charts + findings report
+                                   │
+                                   ▼
+                          Review Console (prototype)
 ```
 
 ## 2. Components
@@ -47,6 +50,7 @@ apis/<name>.yaml ──► [Ingest + trim spec] ──► docs text (logged)
 | Prompts | Versioned templates; version is logged with each attempt | `prompts/` |
 | CLI | `run --api X --model Y`, `run-all`, `report` | `src/cli.py` |
 | Report | Static charts and a findings summary from DuckDB | `report/` |
+| Review Console | Prototype UI (Streamlit): pick a target and trial, view manifest, level, trust flags and records preview; approve or send to human. Reads DuckDB and `runs/`; can trigger one live trial | `console/` |
 
 ## 3. Pipeline stages
 
@@ -130,14 +134,17 @@ tokens_in, tokens_out, est_cost_usd (list price), latency_seconds`
 ## 8. Tech stack
 
 Python 3.11+, `airbyte-cdk` (pinned), FastAPI + uvicorn (mock API), DuckDB, matplotlib or
-Altair for charts, pytest, ruff, pre-commit, GitHub Actions for lint and tests.
+Altair for charts, Streamlit (Review Console), pytest, ruff, pre-commit, GitHub Actions for lint
+and tests.
 
 ## 9. Repo layout
+
+See the README for the annotated folder structure.
 
 ```
 apis/  mock_api/  ground_truth/  reference_connectors/  prompts/
 src/{models,pipeline,scoring,results}/  src/cli.py
-report/  tests/  docs/  runs/ (gitignored)
+console/  report/  tests/  docs/  runs/ (gitignored)
 .env.example  pyproject.toml
 ```
 

@@ -3,7 +3,7 @@
 Each entry: the decision, options considered, the choice, and why. Status is **Accepted** or
 **Pending** (needs owner sign-off). v2 adds DD-16 to DD-24 and revises DD-04, DD-05, DD-08 and
 DD-15 after a 3-reviewer plan review (Stripe, Google, Anthropic data/ML engineer personas). DD-25
-sets the eval lineup and settles DD-15.
+sets the eval lineup and settles DD-15. DD-26 adds the Review Console and revises DD-24.
 
 ---
 
@@ -121,10 +121,10 @@ directional.
 needed to reach Level 3.
 **Why:** Many valid manifests exist; YAML text diffs measure formatting, not effort.
 
-### DD-24: Static charts instead of a Streamlit dashboard
+### DD-24: Static charts instead of a Streamlit dashboard (revised by DD-26)
 **Status:** Accepted
-**Choice:** Generate static charts and a findings report from DuckDB. Streamlit is an optional
-demo stretch.
+**Choice:** Generate static charts and a findings report from DuckDB. No metrics dashboard; the
+only UI is the Review Console (DD-26).
 **Why:** The dashboard was the lowest-value use of 5 weeks; the time goes to trust checks and
 the mock API.
 
@@ -155,6 +155,16 @@ production manifest is a second expert reference alongside ours.
 **To verify in week 1:** Lemon Squeezy and Attio free/test access, terms of use, and that each
 endpoint can return at least 3 pages of seeded test data. Swap for another long-tail business
 API if either fails.
+
+### DD-26: A Connector Review Console prototype, not a metrics dashboard
+**Status:** Accepted
+**Options:** (a) no UI; (b) a Streamlit metrics dashboard; (c) a thin prototype of the product's
+review flow.
+**Choice:** (c), in Streamlit, built in week 5 after real results exist. It shows one connector
+at a time: manifest, level reached, trust flags, records preview, and approve / send to human.
+**Why:** A charts dashboard repeats the report. A review console is the product the PRD
+proposes, so users can test it (time to decision, which flags they trust) and the demo shows the
+product instead of a chart. Building it last keeps it from eating time from the core loop.
 
 ---
 

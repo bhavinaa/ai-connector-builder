@@ -36,6 +36,11 @@ where needed.
 committing to it: a harness that measures how well today's LLMs generate connectors, where they
 fail, whether failures are silent, and whether cheap trust checks can catch the silent ones.
 
+It also ships a thin **Connector Review Console** prototype (DD-26): pick a target, see the
+generated manifest, the level reached, the trust flags ("pagination stopped early: review
+this"), and approve or send to a human. The console makes the PRD tangible and is what real
+users test (Section 8).
+
 ## 3. Competitive context
 
 Airbyte's Connector Builder already offers AI assistance for generating low-code connectors
@@ -99,10 +104,12 @@ general claims.
   attempts; 3 repeats per configuration.
 - About 10 × 3 × 2 × 3 = 180 trials.
 - A reference manifest for every target, proving each task is solvable from the given docs.
-- Static charts and a findings report (no live dashboard required).
+- Static charts and a findings report.
+- A Connector Review Console prototype (DD-26), built in week 5 on top of real results.
 
 **Out (for now):** OAuth, GraphQL, multiple streams per target, Levels 4–5 (phase 2),
-loading into a warehouse, HTML-vs-OpenAPI docs experiment, any production UI.
+loading into a warehouse, HTML-vs-OpenAPI docs experiment, a production UI (the console is a
+prototype), a metrics dashboard.
 
 ## 7. Success metrics
 
@@ -112,6 +119,7 @@ loading into a warehouse, HTML-vs-OpenAPI docs experiment, any production UI.
 - Trust-check precision and recall against silent failures are reported (H5).
 - At least 3 documented surprises (docs vs. real behavior, interesting model failures).
 - Enough evidence to write the PRD.
+- Console prototype tested by at least 3 data engineers (Section 8).
 
 **Product metrics the findings should estimate (for the PRD):**
 - % of connectors reaching Level 3 with no human edits.
@@ -126,6 +134,10 @@ Before writing the PRD, the owner interviews 3–5 data engineers or analytics e
 how they build long-tail connectors today, what a silent failure has cost them, and what would
 make them trust a generated connector. Quotes go in the findings write-up.
 
+**Prototype test.** In week 5, 3–5 data engineers each use the Review Console on one connector.
+Record time to a decision, which trust flags they believed, and where they would still read the
+YAML. "Validated with users" beats "interviewed users".
+
 ## 9. Milestones
 
 | Week | Milestone | Done when |
@@ -134,4 +146,18 @@ make them trust a generated connector. Quotes go in the findings write-up.
 | 2 | Eval set | Mock API with 4 pagination styles; 10 target configs with expected facts and ground truth; reference manifest for every target |
 | 3 | Pipeline | Generate, validate, run, repair, score end to end; results in DuckDB |
 | 4 | Experiments | All 180 trials run; trust checks scored; failure tags hand-audited |
-| 5 | Packaging | Charts, findings report, PRD inputs, demo flow; user interviews done |
+| 5 | Packaging | Charts, findings report, Review Console, prototype tests, PRD, demo video, public write-up |
+
+## 10. Beyond the MVP: evidence that makes it stand out
+
+The MVP proves the core loop. These items turn it into evidence few portfolios have:
+
+| Item | What it is | Why it matters |
+|------|------------|----------------|
+| Prototype user test | Section 8 | Real users acting on the trust flags, not just opinions |
+| Reusable benchmark | Publish the 10 targets, ground truth and scorer as an open connector eval anyone can rerun with new models | Other people using your work is the strongest signal |
+| Business case in the PRD | Hand-built connector cost vs. AI + review cost vs. cost of a silent failure, using measured rates | Turns findings into a roadmap decision |
+| Upstream contribution | Share a trust check or pagination finding with the Airbyte community (issue, PR or post) | Public reaction from the connector platform itself |
+| One quotable finding | e.g. score on Stripe vs. its renamed-field clone (H4) | The sentence people remember and repeat |
+
+Priority order: core loop first, then the console on real results, then users and publishing.
