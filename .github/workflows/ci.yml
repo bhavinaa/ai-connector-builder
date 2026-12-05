@@ -9,6 +9,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
       - run: uv venv -p 3.11 && uv pip install -e ".[dev]"
       - run: uv run ruff check .
+      # No live API or LLM calls in CI: tests use the local mock API and recorded replies.
       - run: uv run pytest -m "not live" -q
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker build -t connector-eval .
+      - run: docker run --rm connector-eval --help

@@ -1,0 +1,36 @@
+# One-command reproduction:
+#   docker compose up -d mock-api
+#   docker compose run --rm harness run --api mock_billing --model groq:llama-3.3-70b-versatile
+#   docker compose run --rm harness run-all
+# API keys come from .env (see .env.example); mock targets need none.
+services:
+  mock-api:
+    build: .
+    entrypoint: ["uvicorn", "mock_api.app:app", "--host", "0.0.0.0", "--port", "8765"]
+    command: []
+    ports:
+      - "8765:8765"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health')"]
+      interval: 5s
+      retries: 10
+
+  harness:
+    build: .
+    # Share the mock API's network so manifests can call http://127.0.0.1:8765, the base URL
+    # the mock docs give the model.
+    network_mode: "service:mock-api"
+    depends_on:
+      mock-api:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./runs:/app/runs
+      - ./.cache:/app/.cache
+      - ./results:/app/results
+    command: ["--help"]
+    environment:
+      # Keep the results file on the mounted volume.
+      CONNECTOR_EVAL_RESULTS: /app/results/results.duckdb

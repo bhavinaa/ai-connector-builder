@@ -1,0 +1,10 @@
+.git
+.venv
+.cache
+runs
+results.duckdb
+*.duckdb.wal
+.env
+__pycache__
+.pytest_cache
+.ruff_cache

@@ -1,0 +1,18 @@
+# The experiment matrix for `connector-eval run-all` (DD-13, DD-14, DD-25).
+# 3 models x 2 context modes x 3 repeats x every target in apis/.
+#
+# Model ids on free tiers change without notice: check them before a big run. The
+# provider-resolved id is logged with every attempt anyway.
+models:
+  # Open-weight, via OpenRouter's free tier (needs OPENROUTER_API_KEY)
+  - name: openrouter:qwen/qwen3-coder:free
+    price_per_million: [0.0, 0.0]
+  # Open-weight, via Groq's free tier (needs GROQ_API_KEY)
+  - name: groq:llama-3.3-70b-versatile
+    price_per_million: [0.0, 0.0]
+  # Cheap closed baseline (needs OPENAI_API_KEY); list price, USD per 1M tokens [in, out]
+  - name: openai:gpt-4o-mini
+    price_per_million: [0.15, 0.60]
+context_modes: [zero_shot, few_shot]
+repeats: 3
+apis: all  # or a list of names, e.g. [mock_billing, mock_crm]
