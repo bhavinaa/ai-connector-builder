@@ -1,0 +1,7 @@
+# What the grader must say about this manifest (see tests/grader/test_broken_manifests.py).
+level: 0
+causes:
+- schema_version_drift
+visibility: loud
+flagged: false
+signals_must_fire: []

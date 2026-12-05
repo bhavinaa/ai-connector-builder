@@ -1,0 +1,6 @@
+# What the grader must say about this manifest (see tests/grader/test_broken_manifests.py).
+level: 3
+causes: []
+visibility: null
+flagged: false
+signals_must_fire: []

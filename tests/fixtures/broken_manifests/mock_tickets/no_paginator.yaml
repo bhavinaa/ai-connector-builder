@@ -1,0 +1,56 @@
+# Bug: no paginator; the API's total_cases (31) disagrees with the 5 records read.
+version: 6.0.0
+type: DeclarativeSource
+check:
+  type: CheckStream
+  stream_names:
+  - cases
+streams:
+- type: DeclarativeStream
+  name: cases
+  primary_key:
+  - case_key
+  retriever:
+    type: SimpleRetriever
+    requester:
+      type: HttpRequester
+      url_base: http://127.0.0.1:8765
+      path: /helpdesk/api/cases
+      http_method: GET
+      authenticator:
+        type: ApiKeyAuthenticator
+        api_token: "{{ config['api_key'] }}"
+        inject_into:
+          type: RequestOption
+          inject_into: header
+          field_name: X-Helpdesk-Key
+    record_selector:
+      type: RecordSelector
+      extractor:
+        type: DpathExtractor
+        field_path:
+        - cases
+  schema_loader:
+    type: InlineSchemaLoader
+    schema:
+      $schema: http://json-schema.org/draft-07/schema#
+      type: object
+      properties:
+        case_key:
+          type: string
+        headline:
+          type: string
+        urgency:
+          type: integer
+        opened_at:
+          type: string
+spec:
+  type: Spec
+  connection_specification:
+    type: object
+    required:
+    - api_key
+    properties:
+      api_key:
+        type: string
+        airbyte_secret: true

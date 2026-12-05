@@ -1,0 +1,10 @@
+# What the grader must say about this manifest (see tests/grader/test_broken_manifests.py).
+level: 2
+causes:
+- pagination
+visibility: silent
+flagged: true
+signals_must_fire:
+- pagination_expected_but_absent
+- total_mismatch
+- no_terminal_page
