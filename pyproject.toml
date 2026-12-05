@@ -31,6 +31,7 @@ packages = ["src/connector_eval"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # lets tests import the top-level mock_api package
 markers = ["live: needs network or API keys (skipped in CI)"]
 
 [tool.ruff]

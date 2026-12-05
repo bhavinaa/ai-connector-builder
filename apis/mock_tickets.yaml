@@ -1,0 +1,20 @@
+# Zendesk-like support tickets clone. See mock_api/CONTRACT.md.
+name: mock_tickets
+group: mock
+category: support
+is_mock: true
+in_airbyte_catalog: false
+docs_path: apis/docs/mock_tickets.md
+endpoint: /helpdesk/api/cases
+stream_name: cases
+page_size: 5
+query_params: {}
+secret_env: null  # mocks use the fixed key "test-key"
+expected:
+  base_url: http://127.0.0.1:8765
+  auth_type: api_key_header
+  auth_header: X-Helpdesk-Key
+  pagination_style: offset
+  record_path: [cases]
+  primary_key: case_key
+notes: Offset pagination (take/skip); the last page is short. Body also has a total_cases count.

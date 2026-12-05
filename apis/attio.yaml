@@ -1,0 +1,23 @@
+# Attio people records. Facts from
+# https://docs.attio.com/rest-api/endpoint-reference/records/list-records and
+# https://docs.attio.com/rest-api/guides/pagination
+name: attio
+group: long_tail
+category: crm
+is_mock: false
+in_airbyte_catalog: false
+docs_path: apis/docs/attio.md
+endpoint: /v2/objects/people/records/query  # POST with a JSON body (limit, offset, sorts)
+stream_name: people
+page_size: 5
+query_params: {}  # bounded by the workspace contents: seed at least 11 people and keep them fixed
+secret_env: ATTIO_API_KEY
+expected:
+  base_url: https://api.attio.com
+  auth_type: bearer
+  pagination_style: offset
+  record_path: [data]
+  primary_key: id.record_id  # the id is an object; record_id inside it is the unique key
+notes: >-
+  POST endpoint: limit/offset go in the JSON body, not the query string. Stop when a page has
+  fewer than limit records. The primary key is nested (id.record_id).

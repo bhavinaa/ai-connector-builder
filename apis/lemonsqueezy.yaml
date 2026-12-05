@@ -1,0 +1,23 @@
+# Lemon Squeezy orders (test mode). Facts from https://docs.lemonsqueezy.com/api/orders/list-all-orders
+# and https://docs.lemonsqueezy.com/api/getting-started/requests
+name: lemonsqueezy
+group: long_tail
+category: billing
+is_mock: false
+in_airbyte_catalog: false
+docs_path: apis/docs/lemonsqueezy.md
+endpoint: /v1/orders
+stream_name: orders
+page_size: 5
+query_params: {}  # bounded by the test-mode store's contents: seed at least 11 test orders
+secret_env: LEMONSQUEEZY_API_KEY
+expected:
+  base_url: https://api.lemonsqueezy.com
+  auth_type: bearer
+  pagination_style: page_number
+  record_path: [data]
+  primary_key: id
+notes: >-
+  JSON:API page[number]/page[size]; links.next is absent on the last page and meta.page has totals.
+  Needs the Accept: application/vnd.api+json header. The Lemon Squeezy site says it stops new
+  sign-ups and shuts down on 2027-03-31, so DD-25's swap rule may apply.

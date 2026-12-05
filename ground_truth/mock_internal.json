@@ -1,0 +1,54 @@
+{
+  "api_name": "mock_internal",
+  "ids": [
+    "898af9b1-dc3a-e730-9846-3d81c9997b52",
+    "dcb8055a-d0a9-2ac3-e2ca-8f74f38c05a8",
+    "f2ef63c5-3181-fa0f-42e0-f6c2e6354ca4",
+    "15ce501e-05c9-9bc2-35a7-fa49d39c0407",
+    "7e677a83-3a88-2205-cdf4-a8a31e87a927",
+    "78b9822a-b672-f459-b70f-6fa7bcd3328e",
+    "56bbc38c-e930-3e54-b866-38b319eee795",
+    "b28ebbee-4732-ecef-3c9a-deb6ab167fb0",
+    "be422890-5f75-5869-0aea-a013e96d5fa0",
+    "7596ae66-eabc-93f2-0536-6410fba84eb0",
+    "42ea67e6-0d91-d255-6321-0a8f1d0606c0",
+    "1c8aab69-3e90-e63f-6430-79fcc5f30136",
+    "b0f54533-cbf0-16fc-1505-3fd86a41d69d",
+    "37167e0e-5488-11bb-fdd6-9a017350ea45",
+    "f7f29555-1ffa-57f6-a013-bbd4b45f8406",
+    "e7300f79-614f-b4a4-27d5-f098ef8a4e23",
+    "0bbb09e2-f218-0cf9-df90-2efe24e8cc9e",
+    "15d77c4c-f46c-0ad7-54af-081902f7aafb",
+    "1c7a8615-02f5-caf0-c67f-d32f0004688b",
+    "25f55302-42a0-2786-f38b-b8a4c91bd26e"
+  ],
+  "count": 20,
+  "pages_expected": 5,
+  "spot_checks": {
+    "898af9b1-dc3a-e730-9846-3d81c9997b52": {
+      "shipment_uuid": "898af9b1-dc3a-e730-9846-3d81c9997b52",
+      "weight_g": 12391,
+      "dest_code": "FRA",
+      "shipped_ts": 1704173209000
+    },
+    "42ea67e6-0d91-d255-6321-0a8f1d0606c0": {
+      "shipment_uuid": "42ea67e6-0d91-d255-6321-0a8f1d0606c0",
+      "weight_g": 14130,
+      "dest_code": "SYD",
+      "shipped_ts": 1705031199000
+    },
+    "25f55302-42a0-2786-f38b-b8a4c91bd26e": {
+      "shipment_uuid": "25f55302-42a0-2786-f38b-b8a4c91bd26e",
+      "weight_g": 8186,
+      "dest_code": "JFK",
+      "shipped_ts": 1705836451000
+    }
+  },
+  "required_fields": {
+    "shipment_uuid": "string",
+    "weight_g": "integer",
+    "dest_code": "string",
+    "shipped_ts": "integer"
+  },
+  "collected_at": "2026-12-05T16:07:03+00:00"
+}

@@ -1,0 +1,24 @@
+# Stripe customers (sandbox / test mode). Facts from https://docs.stripe.com/api/customers/list
+# and https://docs.stripe.com/api/pagination
+name: stripe
+group: well_known
+category: payments
+is_mock: false
+in_airbyte_catalog: true
+docs_path: apis/docs/stripe.md
+endpoint: /v1/customers
+stream_name: customers
+page_size: 5
+query_params:
+  # Bounds the query: only customers created up to 2026-12-31T23:59:59Z. Seed at least 11 test
+  # customers before then (so 5 per page gives >= 3 pages) and don't add more afterwards.
+  created[lte]: 1798761599
+secret_env: STRIPE_TEST_API_KEY
+expected:
+  base_url: https://api.stripe.com
+  auth_type: basic  # docs: key as the Basic-auth username; "Authorization: Bearer" also accepted
+  pagination_style: cursor
+  record_path: [data]
+  primary_key: id
+  cursor_field: id  # starting_after = id of the last object on the page; stop when has_more is false
+notes: Cursor is the last record's id (starting_after); has_more=false on the last page.
