@@ -21,6 +21,7 @@ from collections.abc import Iterator
 from typing import Any
 from urllib.parse import urlsplit
 
+import requests
 from airbyte_cdk.logger import PRINT_BUFFER
 from airbyte_cdk.models import (
     ConfiguredAirbyteCatalog,
@@ -130,12 +131,15 @@ class _RequestRecorder:
         self.hit_time_cap = False
         self._lock = threading.Lock()
 
-    def before_request(self, url: str | None = None) -> None:
+    def check_host(self, url: str | None) -> None:
+        """Generated manifests are untrusted: only the target API's host may be called."""
         if self.allowed_hosts is not None and url is not None:
             host = urlsplit(url).hostname
             if host not in self.allowed_hosts:
-                # Generated manifests are untrusted: only the target API may be called.
                 raise BlockedHost(f"request to host {host!r} blocked by the harness")
+
+    def before_request(self, url: str | None = None) -> None:
+        self.check_host(url)
         with self._lock:
             if time.monotonic() - self.started > self.time_cap_seconds:
                 self.hit_time_cap = True
@@ -189,12 +193,23 @@ class _RequestRecorder:
                 request_kwargs = {**request_kwargs, "timeout": _active_recorder.request_timeout()}
             return original(client, request, request_kwargs, *args, **kwargs)
 
+        # Some CDK code (e.g. OAuth token refresh) calls `requests` directly, not through
+        # HttpClient, so the host check also guards every `requests.Session.send`.
+        original_session_send = requests.Session.send
+
+        def guarded_send(session, request, **kwargs):  # type: ignore[no-untyped-def]
+            if _active_recorder is not None:
+                _active_recorder.check_host(request.url)
+            return original_session_send(session, request, **kwargs)
+
         _active_recorder = self
         HttpClient._send = _send  # type: ignore[method-assign]
+        requests.Session.send = guarded_send  # type: ignore[method-assign]
         try:
             yield
         finally:
             HttpClient._send = original  # type: ignore[method-assign]
+            requests.Session.send = original_session_send  # type: ignore[method-assign]
             _active_recorder = None
 
 

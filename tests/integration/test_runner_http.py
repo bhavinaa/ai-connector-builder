@@ -62,3 +62,17 @@ def test_requests_to_other_hosts_are_blocked(mock_api):
 
     allowed = run_manifest(reference(mock_api, "mock_billing"), KEY, allowed_hosts={"127.0.0.1"})
     assert allowed.ok and len(allowed.records) == 23
+
+
+def test_oauth_refresh_to_other_host_is_blocked(mock_api):
+    manifest = reference(mock_api, "mock_billing")
+    manifest["streams"][0]["retriever"]["requester"]["authenticator"] = {
+        "type": "OAuthAuthenticator",
+        "token_refresh_endpoint": "http://evil.example.invalid/token",
+        "client_id": "x",
+        "client_secret": "y",
+        "refresh_token": "z",
+    }
+    run = run_manifest(manifest, KEY, allowed_hosts={"127.0.0.1"})
+    assert not run.ok and run.records == []
+    assert any("blocked by the harness" in m for m in run.error_messages), run.error_messages
