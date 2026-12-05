@@ -63,7 +63,12 @@ def trim_openapi(spec: dict[str, Any], endpoint: str) -> dict[str, Any]:
     if endpoint not in paths:
         raise KeyError(f"endpoint {endpoint!r} not found in OpenAPI spec paths")
     path_item = paths[endpoint]
-    kept_path = {k: v for k, v in path_item.items() if k in ("get", "parameters", "summary")}
+    if isinstance(path_item.get("$ref"), str):  # a path item can live under components
+        path_item = {**(_lookup(spec, path_item["$ref"]) or {}), **path_item}
+        path_item.pop("$ref")
+    # Path-level `servers` override the top-level ones, so they must be kept.
+    keep = ("get", "parameters", "summary", "description", "servers")
+    kept_path = {k: v for k, v in path_item.items() if k in keep}
 
     trimmed: dict[str, Any] = {
         k: spec[k] for k in ("openapi", "swagger", "servers", "host", "basePath") if k in spec

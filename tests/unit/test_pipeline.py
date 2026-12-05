@@ -139,3 +139,23 @@ def test_trial_ids_differ_across_providers_and_similar_names():
     b = make_trial_id("x", "openrouter", "org/model", "zero_shot", 0)
     c = make_trial_id("x", "groq", "org-model", "zero_shot", 0)
     assert len({a, b, c}) == 3
+
+
+def test_trim_openapi_keeps_path_servers_and_resolves_path_refs():
+    spec = {
+        "openapi": "3.1.0",
+        "servers": [{"url": "https://default.x"}],
+        "paths": {"/items": {"$ref": "#/components/pathItems/Items"}},
+        "components": {
+            "pathItems": {
+                "Items": {
+                    "servers": [{"url": "https://items.x"}],
+                    "get": {"responses": {"200": {"$ref": "#/components/responses/Ok"}}},
+                }
+            },
+            "responses": {"Ok": {"description": "ok"}},
+        },
+    }
+    item = trim_openapi(spec, "/items")["paths"]["/items"]
+    assert item["servers"] == [{"url": "https://items.x"}] and "get" in item
+    assert "Ok" in trim_openapi(spec, "/items")["components"]["responses"]
