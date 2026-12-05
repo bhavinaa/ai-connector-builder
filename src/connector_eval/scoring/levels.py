@@ -20,6 +20,7 @@ import re
 from collections import Counter
 from typing import Any
 
+from connector_eval.ground_truth import get_path
 from connector_eval.scoring import manifest_parts as mp
 from connector_eval.scoring.pages import terminal_page_reached
 from connector_eval.types import ApiConfig, FailureCause, GroundTruth, RunResult, ScoreResult
@@ -56,13 +57,11 @@ def json_type_ok(value: Any, expected: str) -> bool:
 
 
 def get_field(record: dict[str, Any], path: str) -> tuple[bool, Any]:
-    """Look up a field, allowing dotted paths like "props.org_name". Returns (found, value)."""
-    node: Any = record
-    for part in path.split("."):
-        if not isinstance(node, dict) or part not in node:
-            return False, None
-        node = node[part]
-    return True, node
+    """Look up a field, allowing dotted paths like "id.record_id". Returns (found, value)."""
+    try:
+        return True, get_path(record, path)
+    except (KeyError, TypeError):
+        return False, None
 
 
 def record_ids(records: list[dict[str, Any]], id_field: str) -> list[str]:

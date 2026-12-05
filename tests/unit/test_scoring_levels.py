@@ -158,3 +158,15 @@ def test_helpers():
     assert json_type_ok(1.5, "number") and not json_type_ok("1", "number")
     assert get_field({"a": {"b": 2}}, "a.b") == (True, 2)
     assert get_field(make_record("r01"), "missing") == (False, None)
+
+
+def test_nested_primary_key_paths():
+    from connector_eval.scoring.levels import record_ids
+    from connector_eval.scoring.manifest_parts import primary_key
+
+    assert primary_key({"primary_key": [["id", "record_id"]]}) == "id.record_id"
+    assert primary_key({"primary_key": ["id", "org"]}) == "id"
+    assert primary_key({"primary_key": "id"}) == "id"
+    records = [{"id": {"record_id": "a"}}, {"id": {"record_id": "a"}}, {"id": "flat"}]
+    assert record_ids(records, "id.record_id") == ["a", "a"]
+    assert get_field({"id": None}, "id.record_id") == (False, None)

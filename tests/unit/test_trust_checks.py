@@ -140,3 +140,15 @@ def test_precision_recall():
 def test_precision_is_none_when_signal_never_fires():
     out = precision_recall([({"a": False}, False)])
     assert out["a"]["precision"] is None and out["a"]["recall"] is None
+
+
+def test_duplicates_with_nested_primary_key():
+    manifest = make_manifest()
+    manifest["streams"][0]["primary_key"] = [["id", "record_id"]]
+    run = make_run(ids=IDS)
+    run.records = [{"id": {"record_id": r["id"]}} for r in run.records] + [
+        {"id": {"record_id": "r01"}}
+    ]
+    fired, result = _fired(run, manifest, facts=None)
+    assert "duplicates" in fired
+    assert result.details["duplicate_keys"] == ["r01"]

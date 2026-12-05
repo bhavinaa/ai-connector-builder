@@ -98,10 +98,16 @@ def authenticator(stream: dict[str, Any]) -> dict[str, Any]:
 
 
 def primary_key(stream: dict[str, Any]) -> str | None:
-    """First primary-key field name, if the stream declares one."""
+    """First primary-key field as a dotted path, if the stream declares one.
+
+    Airbyte allows "id", ["id", "org"] (two top-level keys; we use the first) and
+    [["id", "record_id"]] (one nested key, returned as "id.record_id").
+    """
     pk = stream.get("primary_key")
-    while isinstance(pk, list) and pk:
+    if isinstance(pk, list) and pk:
         pk = pk[0]
+    if isinstance(pk, list):
+        pk = ".".join(str(part) for part in pk)
     return pk if isinstance(pk, str) and pk else None
 
 

@@ -18,6 +18,7 @@ import jsonschema
 
 from connector_eval.scoring import manifest_parts as mp
 from connector_eval.scoring import pages
+from connector_eval.scoring.levels import get_field
 from connector_eval.types import ApiConfig, RunResult, TrustResult
 
 SIGNALS = [
@@ -103,7 +104,8 @@ def check(run: RunResult, cfg: ApiConfig, manifest: dict, facts: dict | None) ->
     # 5. Duplicate IDs (or duplicate whole records when no ID field is known).
     id_field = _id_field(cfg, manifest, facts)
     if id_field:
-        keys = [str(r.get(id_field)) for r in run.records if r.get(id_field) is not None]
+        found = [get_field(r, id_field) for r in run.records]
+        keys = [str(value) for ok, value in found if ok and value is not None]
     else:
         keys = [json.dumps(r, sort_keys=True, default=str) for r in run.records]
     dupes = sorted(k for k, c in Counter(keys).items() if c > 1)
