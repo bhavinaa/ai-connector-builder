@@ -1,67 +1,86 @@
 # Technical Architecture
 
-Status: **draft**. Details marked *(verify in spike)* depend on the week-1 tooling spike.
+Status: **draft v2**. Details marked *(verify in spike)* depend on the week-1 tooling spike.
 
 ## 1. Overview
 
-A Python command-line harness. For each **trial** (one API × model × context mode × run), it
-turns API docs into an Airbyte low-code manifest using an LLM, runs the manifest against the
-real API, repairs on failure, scores the result against ground truth, and logs everything.
+A Python command-line harness. For each **trial** (one target × model × context mode × repeat),
+it turns API docs into an Airbyte low-code manifest using an LLM, runs the manifest against the
+API, repairs on failure, scores the result against ground truth, computes ground-truth-free
+trust checks, and logs everything.
 
 ```
-apis/<name>.yaml ──► [Ingest] ──► docs text
+apis/<name>.yaml ──► [Ingest + trim spec] ──► docs text (logged)
                                    │
                                    ▼
-                     [Understand: LLM] ──► facts.json (base URL, auth, pagination, ...)
+                     [Understand: LLM] ──► facts.json ──► scored vs. expected facts
                                    │
                                    ▼
                       [Generate: LLM] ──► manifest.yaml
                                    │
                                    ▼
-                       [Static validate] ──► [Run vs. real API]
+                       [Static validate] ──► [Run vs. real or mock API]
                                    ▲                 │
-                                   └──── errors ─────┘   repair loop, max 3 attempts
+                                   └─ runtime errors ┘   repair loop, max 3 attempts
                                    │
+                         ┌─────────┴──────────┐
+                         ▼                    ▼
+              [Score vs. ground truth]   [Trust checks (no ground truth)]
+                         └─────────┬──────────┘
                                    ▼
-                       [Score vs. ground truth] ──► results.duckdb ──► Streamlit dashboard
+                            results.duckdb ──► charts + findings report
 ```
 
 ## 2. Components
 
 | Component | Responsibility | Location |
 |-----------|----------------|----------|
-| API configs | One YAML per API: docs source, auth, target endpoint, tier, in-Airbyte-catalog flag | `apis/` |
-| Ground truth | Script that queries each API directly (no AI) and snapshots expected record IDs/count | `src/scoring/ground_truth.py`, `ground_truth/` |
-| Model adapters | One interface `complete(prompt, model) -> Completion` (text, tokens, latency) with providers behind it | `src/models/` |
+| API configs | One YAML per target: docs source, auth, target endpoint, tier, `in_airbyte_catalog`, `is_mock`, **expected facts** (base URL, auth type, pagination style, record path, cursor field) | `apis/` |
+| Mock API | Local FastAPI app serving synthetic data with configurable pagination (offset, page number, cursor, link header), invented field names, perturbed clones of popular APIs, and (phase 2) injectable 429/5xx errors | `mock_api/` |
+| Ground truth | Script that queries each target directly (no AI) and snapshots expected record IDs, count, and spot-check values; validated against the reference manifest | `src/scoring/ground_truth.py`, `ground_truth/` |
+| Reference manifests | A hand-built manifest for every target: proves solvability and is used for fix-effort scoring and few-shot examples | `reference_connectors/` |
+| Model adapters | One interface `complete(prompt, model) -> Completion` (text, tokens, latency, resolved model ID) | `src/models/` |
 | Pipeline | Ingest, understand, generate, validate, run, repair | `src/pipeline/` |
-| Scorer | Computes level reached, per-level pass/fail, failure category | `src/scoring/` |
+| Scorer | Level reached, per-level pass/fail, failure cause and visibility | `src/scoring/` |
+| Trust checks | Ground-truth-free signals that flag a connector as "review this" | `src/scoring/trust_checks.py` |
 | Results store | DuckDB table, one row per attempt | `src/results/` |
 | Prompts | Versioned templates; version is logged with each attempt | `prompts/` |
-| Reference connectors | Hand-built manifests: ground truth for "fix effort" and few-shot examples | `reference_connectors/` |
 | CLI | `run --api X --model Y`, `run-all`, `report` | `src/cli.py` |
-| Dashboard | Charts per hypothesis | `dashboard/app.py` |
+| Report | Static charts and a findings summary from DuckDB | `report/` |
 
 ## 3. Pipeline stages
 
-1. **Ingest**: load docs (OpenAPI JSON/YAML for MVP). Trim large specs to the target endpoint
-   plus shared definitions (auth, schemas) so they fit model context.
-2. **Understand**: LLM extracts structured facts as JSON: base URL, auth type, pagination
-   style, record path, fields.
-3. **Generate**: LLM writes a manifest for the target stream from the facts (+ example
-   manifests in few-shot mode).
-4. **Static validate**: YAML parses and conforms to the Airbyte declarative manifest schema.
-5. **Run**: execute the manifest with the Airbyte CDK and read a bounded number of records
-   *(exact command: verify in spike)*.
-6. **Repair**: on failure, send the error + current manifest back to the LLM. Max 3 attempts.
-7. **Score**: compare output to ground truth (Section 5).
-8. **Log**: write one row per attempt; save prompts, raw outputs, manifests to `runs/<run_id>/`.
+1. **Ingest**: load the OpenAPI spec and trim it to the target endpoint plus the definitions it
+   references (auth, schemas, pagination params). The trimmed text is logged, because trimming
+   can remove or reveal the answer.
+2. **Understand**: LLM extracts facts as JSON. Each fact is scored against the config's
+   expected facts, so "misread the docs" is measured separately from "wrote bad YAML".
+3. **Generate**: LLM writes a manifest from the facts. In few-shot mode, examples come from
+   `reference_connectors/` **excluding the target's own manifest**; the examples used are logged.
+4. **Static validate**: YAML parses and conforms to the declarative manifest schema of the
+   pinned `airbyte-cdk`. Schema-valid does not mean correct.
+5. **Run**: execute the manifest with the pinned CDK using a config and configured catalog, and
+   parse the Airbyte message stream (records, logs, traces) rather than relying on exceptions
+   *(exact invocation: verify in spike)*. Every read has a page cap and a wall-time cap;
+   hitting a cap is recorded, not treated as success.
+6. **Repair**: on failure, send **only runtime errors and validator output** plus the current
+   manifest back to the LLM. Never ground-truth diffs. Max 3 attempts.
+7. **Score**: levels and failure tags (Section 5).
+8. **Trust checks**: compute signals (Section 6) on the final attempt.
+9. **Log**: one row per attempt; prompts, raw outputs, manifests, and trimmed docs saved to
+   `runs/<run_id>/`.
 
 ## 4. Model layer
 
 - Providers: OpenRouter and Groq (free tiers) for open-weight models; one closed model as
   baseline (pending decision); Ollama as an offline fallback.
-- Temperature 0 (or lowest supported), fixed seed where supported.
-- Responses cached by hash of (provider, model, prompt) to save free-tier quota on reruns.
+- Fixed low temperature for all trials; 3 repeats per configuration to measure variance.
+- Response cache keyed on `(provider, model, prompt, repeat_index)`, so reruns are free but
+  repeats are independent samples.
+- Log the provider-resolved model ID and date with every call; free-tier models can change
+  without notice.
+- Separate provider errors (LLM rate limits, timeouts) from API errors so harness problems
+  aren't counted as connector failures.
 - Keys only from environment variables; `.env.example` documents them.
 
 ## 5. Scoring
@@ -69,38 +88,61 @@ apis/<name>.yaml ──► [Ingest] ──► docs text
 | Level | Check |
 |-------|-------|
 | 0 | YAML parse or schema validation fails |
-| 1 | Read completes with HTTP 2xx and no exception |
-| 2 | Records contain the expected fields with the expected types |
-| 3 | Record IDs and count match the ground-truth snapshot for the bounded query |
+| 1 | Read completes, no error-level messages in the Airbyte message stream, at least 1 record |
+| 2 | Harness validates records itself (Airbyte does not enforce the declared schema): expected fields and types present, and spot-check values match ground truth (e.g. amount units, timestamp format) |
+| 3 | Bounded query forced to span **at least 3 pages** (small page size); record IDs match ground truth **as a multiset** (catches duplicates); last-page signal reached; page cap not hit |
 
-**Failure taxonomy** (one tag per failed attempt): `auth`, `pagination`, `record_selection`,
-`schema`, `invalid_yaml`, `hallucinated_field`, `docs_mismatch`, `rate_limit`,
-`silent_incomplete`, `other`. `silent_incomplete` = reached Level 1–2 with no error, but fails
-Level 3.
+**Failure tags** use two fields per failed attempt:
+- **cause** (one or more): `auth`, `pagination`, `record_selection`, `schema`, `value_mapping`,
+  `invalid_yaml`, `schema_version_drift`, `hallucinated_field`, `docs_mismatch`, `other`.
+  Provider errors are logged separately as `provider_error`.
+- **visibility**: `loud` (the read errored) or `silent` (the read succeeded but failed Level 2
+  or Level 3).
 
-## 6. Results schema (one row per attempt)
+Tags are assigned by rules; the owner hand-audits 20–30 tagged failures and reports agreement.
 
-`run_id, trial_id, timestamp, api_name, tier, in_airbyte_catalog, model, provider, context_mode,
-docs_format, repeat_index, attempt_number, prompt_version, manifest_path, level_reached,
-level_0..level_3, failure_category, error_message, records_returned, records_expected,
-tokens_in, tokens_out, est_cost_usd, latency_seconds`
+## 6. Trust checks (H5)
 
-## 7. Tech stack
+Signals computed **without ground truth**, as a real product would have to:
 
-Python 3.11+, `airbyte-cdk` (pinned), DuckDB, Streamlit, pytest, ruff, pre-commit, GitHub
-Actions for lint and tests.
+| Signal | Flags when |
+|--------|------------|
+| Pagination expected but absent | Docs/facts describe pagination but the manifest has no paginator |
+| No terminal page | Read stopped without a last-page signal (`has_more=false`, no `next` link, short page) |
+| Suspicious count | Record count is an exact multiple of the page size |
+| Total mismatch | API returns a `total`/`count` field that differs from records read |
+| Duplicates | Same record ID appears more than once |
+| Facts vs. manifest disagree | facts.json says one pagination/record path, manifest uses another |
+| Schema mismatch | Records don't match the OpenAPI response schema |
 
-## 8. Repo layout
+A connector is **flagged** if any signal fires. Report precision and recall of "flagged" against
+the ground-truth `silent` label, per signal and combined.
+
+## 7. Results schema (one row per attempt)
+
+`run_id, trial_id, timestamp, api_name, tier, is_mock, in_airbyte_catalog, model, provider,
+resolved_model_id, temperature, context_mode, few_shot_examples, docs_format, spec_tokens,
+repeat_index, attempt_number, prompt_version, cdk_version, manifest_path, facts_score,
+level_reached, level_0..level_3, failure_causes, visibility, error_message, records_returned,
+records_expected, pages_fetched, hit_page_cap, trust_signals, flagged, fix_effort_edits,
+tokens_in, tokens_out, est_cost_usd (list price), latency_seconds`
+
+## 8. Tech stack
+
+Python 3.11+, `airbyte-cdk` (pinned), FastAPI + uvicorn (mock API), DuckDB, matplotlib or
+Altair for charts, pytest, ruff, pre-commit, GitHub Actions for lint and tests.
+
+## 9. Repo layout
 
 ```
-apis/  ground_truth/  reference_connectors/  prompts/
+apis/  mock_api/  ground_truth/  reference_connectors/  prompts/
 src/{models,pipeline,scoring,results}/  src/cli.py
-dashboard/app.py  tests/  docs/  runs/ (gitignored)
+report/  tests/  docs/  runs/ (gitignored)
 .env.example  pyproject.toml
 ```
 
-## 9. Safety and limits
+## 10. Safety and limits
 
 - Never commit secrets; `.env` is gitignored.
-- Cap records per read; respect each API's documented rate limits; add a delay between calls.
-- Record API name and date with each ground-truth snapshot, since public APIs change.
+- Cap pages, records, and wall time per read; respect each API's documented rate limits.
+- Record the API version and date with each ground-truth snapshot, since public APIs change.

@@ -1,7 +1,8 @@
 # Key Design Decisions
 
 Each entry: the decision, options considered, the choice, and why. Status is **Accepted** or
-**Pending** (needs owner sign-off).
+**Pending** (needs owner sign-off). v2 adds DD-16 to DD-24 and revises DD-04, DD-05, DD-08 and
+DD-15 after a 3-reviewer plan review (Stripe, Google, Anthropic data/ML engineer personas).
 
 ---
 
@@ -10,81 +11,140 @@ Each entry: the decision, options considered, the choice, and why. Status is **A
 **Options:** (a) LLM writes Python connector code; (b) LLM writes an Airbyte low-code YAML manifest.
 **Choice:** (b).
 **Why:** A manifest is small and structured, so output is easy to validate and each failure maps
-to one section (e.g. wrong `field_path` → `record_selection`). Less surface for bugs unrelated to
-understanding the API. Matches how Airbyte's own Connector Builder works.
+to one section (e.g. wrong `field_path` → `record_selection`). Matches how Airbyte's own
+Connector Builder works.
 **Trade-off:** Can't express APIs that need custom code; acceptable for REST + JSON MVP.
 
 ### DD-02: Score with "levels of working", not pass/fail
 **Status:** Accepted
-**Options:** (a) binary pass/fail; (b) progressive levels 0–5.
-**Choice:** (b), MVP covers 0–3.
-**Why:** "It runs" and "it's correct" are different claims. Levels show *where* connectors
-break, which is what the PRD needs.
+**Choice:** Progressive levels 0–5; MVP covers 0–3.
+**Why:** "It runs" and "it's correct" are different claims. Levels show *where* connectors break.
 
 ### DD-03: Ground truth comes from outside the AI
 **Status:** Accepted
-**Choice:** A plain script queries each API for a fixed, bounded query and snapshots expected
-record IDs and count.
-**Why:** Scoring must not trust the model's own claims. Bounded queries keep snapshots stable.
+**Choice:** A plain script snapshots expected record IDs, count, and spot-check values for a
+fixed bounded query, and is checked against the hand-built reference manifest.
+**Why:** Scoring must not trust the model's own claims, and the ground-truth script must not
+share the model's bugs.
 
-### DD-04: Treat silent wrongness as a first-class failure
+### DD-04: Silent wrongness is a first-class failure (revised)
 **Status:** Accepted
-**Choice:** Tag `silent_incomplete` when a connector runs without error but fails Level 3.
-**Why:** This is the main risk to the product's value (see product brief, Section 3).
+**Choice:** Each failure gets a `visibility` tag: `silent` if the read succeeded but failed
+Level 2 **or** Level 3, `loud` if it errored. Causes are a separate, multi-value field.
+**Why:** v1 only counted incomplete pagination as silent and missed wrong values and duplicates.
+Separating cause from visibility also stops H2 from being true by definition.
 
-### DD-05: Include lesser-known APIs to control for memorization
+### DD-05: Control for memorization with perturbed mock clones (revised)
 **Status:** Accepted
-**Choice:** At least 2 of 6 APIs are not in Airbyte's connector catalog; log `in_airbyte_catalog`.
-**Why:** Airbyte's public repo has manifests for popular APIs (e.g. PokeAPI), so models may
-recall rather than read docs. Comparing the two groups tests H4.
+**Choice:** Mock API variants clone popular APIs with renamed fields, paths, and cursor params.
+Log `is_mock` and `in_airbyte_catalog`.
+**Why:** v1 compared 2 off-catalog APIs to 4 others, which mixed memorization with difficulty,
+and "not in Airbyte's catalog" doesn't mean "not in training data". A perturbed clone keeps
+difficulty fixed and removes recall.
 
 ### DD-06: Model-agnostic adapter interface
 **Status:** Accepted
 **Choice:** One `complete(prompt, model)` interface; providers are adapters; model is a config value.
 **Why:** Free tiers change or disappear; swapping models must not touch pipeline code.
 
-### DD-07: Two-step generation (understand, then generate)
+### DD-07: Two-step generation, with the extraction step scored
 **Status:** Accepted
-**Options:** (a) one prompt: docs → manifest; (b) docs → facts JSON → manifest.
-**Choice:** (b).
-**Why:** The facts JSON is logged, so we can tell whether a failure came from misreading the docs
-or from writing the manifest wrong. That distinction is a finding.
+**Choice:** docs → facts JSON → manifest. Each API config holds expected facts; facts JSON is
+scored field by field.
+**Why:** Separates "misread the docs" from "wrote the manifest wrong" as a measured result.
 
-### DD-08: Repair loop capped at 3 attempts
+### DD-08: Repair loop: max 3 attempts, runtime errors only (revised)
 **Status:** Accepted
-**Why:** Enough to measure repair value (H2) without burning free-tier quota. Every attempt is
-logged as its own row.
+**Choice:** Repair prompts contain only runtime errors and validator output. Never ground truth.
+**Why:** A real user has no ground truth; leaking it would inflate repair success (H2).
 
 ### DD-09: Version prompts as files
 **Status:** Accepted
-**Why:** Prompt changes change results; logging `prompt_version` makes every result traceable.
+**Why:** Logging `prompt_version` makes every result traceable to a prompt change.
 
-### DD-10: Local CLI + DuckDB + Streamlit, no paid infrastructure
+### DD-10: Local CLI + DuckDB, no paid infrastructure
 **Status:** Accepted
 **Why:** Runs on a laptop for free; DuckDB is a single file that's easy to query and share.
 
 ### DD-11: Spike the Airbyte tooling before building the pipeline
 **Status:** Accepted
-**Why:** Airbyte's local tooling changes often; if running a manifest locally is hard, the
-fallback (a thin custom executor for a manifest subset) changes the architecture.
+**Why:** Airbyte's local tooling changes often; the spike must confirm the exact read command,
+how errors appear in the message stream, and the manifest schema version.
+
+---
+
+### DD-16: Add a local mock API to the eval set
+**Status:** Accepted
+**Choice:** A FastAPI app provides 5 of 10 targets: one per pagination style (offset, page
+number, cursor, link header) plus perturbed clones of popular APIs.
+**Why:** Stable, exact ground truth; deliberate pagination edge cases; unmemorized targets; a
+cheap path to Levels 4–5 later. Real APIs remain for realism.
+
+### DD-17: Measure ground-truth-free trust checks (H5)
+**Status:** Accepted
+**Choice:** Compute runtime signals (architecture §6) and report precision/recall against
+ground-truth silent failures.
+**Why:** The product's value depends on telling users when not to trust a connector. This turns
+the project from "can LLMs do it" into evidence for the PRD's review design.
+
+### DD-18: Level 3 must actually exercise pagination
+**Status:** Accepted
+**Choice:** Force a small page size so every bounded query spans at least 3 pages; compare IDs as
+a multiset; require the last-page signal; cap pages and wall time.
+**Why:** If the query fits on one page, a connector with no paginator passes Level 3.
+
+### DD-19: Repeats must be independent samples
+**Status:** Accepted
+**Choice:** Cache key includes `repeat_index`; log provider-resolved model ID and date.
+**Why:** v1's cache made all repeats identical, so variance would have been zero.
+
+### DD-20: Report results as directional, per API
+**Status:** Accepted
+**Choice:** Report per-API tables with intervals (bootstrap over targets); phrase hypotheses as
+directional.
+**Why:** The real sample size is the number of targets (10), not trials (180).
+
+### DD-21: Few-shot hold-out
+**Status:** Accepted
+**Choice:** Never give a target its own reference manifest as an example; log examples used.
+**Why:** Otherwise the few-shot gain is copying the answer.
+
+### DD-22: Every target has a reference manifest (solvability)
+**Status:** Accepted
+**Choice:** A hand-built manifest from the same trimmed docs exists for every target.
+**Why:** OpenAPI specs often omit pagination details; unsolvable tasks must not be blamed on models.
+
+### DD-23: Fix effort = component-level edits, not text diff
+**Status:** Accepted
+**Choice:** Count edits to key components (auth, record path, paginator type and params, schema)
+needed to reach Level 3.
+**Why:** Many valid manifests exist; YAML text diffs measure formatting, not effort.
+
+### DD-24: Static charts instead of a Streamlit dashboard
+**Status:** Accepted
+**Choice:** Generate static charts and a findings report from DuckDB. Streamlit is an optional
+demo stretch.
+**Why:** The dashboard was the lowest-value use of 5 weeks; the time goes to trust checks and
+the mock API.
 
 ---
 
 ### DD-12: Give the model the target endpoint vs. let it choose
 **Status:** Pending
-**Options:** (a) config names the endpoint; (b) model picks from the docs.
-**Recommendation:** (a). Tests connector building, not endpoint selection; keeps ground truth fixed.
+**Recommendation:** Give it. Tests connector building, not endpoint selection; keeps ground truth fixed.
 
 ### DD-13: Include a closed-model baseline
 **Status:** Pending
-**Options:** (a) open-weight only; (b) add one cheap closed model (a few dollars total).
-**Recommendation:** (b). Enables an "open vs. closed gap" finding.
+**Recommendation:** Yes, one cheap closed model (a few dollars). Enables an "open vs. closed gap" finding.
 
 ### DD-14: Hosted free tiers vs. local models
 **Status:** Pending
-**Recommendation:** Hosted free tiers (OpenRouter, Groq), Ollama as fallback. No GPU needed.
+**Recommendation:** Hosted free tiers (OpenRouter, Groq), Ollama as fallback. Check free-tier
+daily request limits against about 180 trials × up to 5 calls each; a small credit top-up may be
+needed.
 
-### DD-15: Hard-tier API
+### DD-15: Hard-tier API (revised)
 **Status:** Pending
-**Recommendation:** Stripe test mode: free, token auth, cursor pagination, and writable (useful
-for Level 4 later).
+**Recommendation:** Keep Stripe test mode but label it "memorized-hard" (it's in Airbyte's
+catalog and widely known), and pair it with a lesser-known cursor-paginated API. Stripe's large
+spec also makes spec trimming a real test.
