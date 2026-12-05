@@ -30,6 +30,7 @@ services:
       - ./runs:/app/runs
       - ./.cache:/app/.cache
       - ./results:/app/results
+      - ./report:/app/report  # `report` writes findings.md and charts here
     command: ["--help"]
     environment:
       # Keep the results file on the mounted volume.
