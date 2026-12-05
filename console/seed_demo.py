@@ -96,6 +96,20 @@ def _records(api: str, n: int) -> list[dict]:
             for i in range(1, n + 1)]
 
 
+def _refuse_if_real_results(db_path: Path) -> None:
+    """Only ever replace a DB this script made: never one holding real trial results."""
+    con = duckdb.connect(str(db_path), read_only=True)
+    try:
+        run_ids = {r[0] for r in con.execute("SELECT DISTINCT run_id FROM attempts").fetchall()}
+    except duckdb.Error:
+        run_ids = {"<no attempts table>"}
+    finally:
+        con.close()
+    if run_ids - {"demo-run"}:
+        raise SystemExit(f"{db_path} is not a demo database (runs: {sorted(run_ids)}); "
+                         "pick another --out folder.")
+
+
 def seed(out_dir: str | Path, seed_value: int = 7) -> Path:
     """Write <out_dir>/results.duckdb and <out_dir>/runs/. Returns the DB path."""
     rng = random.Random(seed_value)
@@ -103,7 +117,9 @@ def seed(out_dir: str | Path, seed_value: int = 7) -> Path:
     runs = out / "runs"
     runs.mkdir(parents=True, exist_ok=True)
     db_path = out / "results.duckdb"
-    db_path.unlink(missing_ok=True)
+    if db_path.exists():
+        _refuse_if_real_results(db_path)
+        db_path.unlink()
 
     run_id = "demo-run"
     start = datetime(2026, 12, 1, 9, 0, 0)

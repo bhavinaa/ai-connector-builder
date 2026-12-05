@@ -69,3 +69,19 @@ def test_handles_json_text_causes_and_tiny_db(tmp_path):
     assert tq.loc["duplicates", "precision"] == 1.0
     assert tq.loc["combined", "recall"] == 1.0
     assert build(db, tmp_path / "out").exists()
+
+
+def test_seed_refuses_to_overwrite_real_results(tmp_path):
+    con = duckdb.connect(str(tmp_path / "results.duckdb"))
+    con.execute("CREATE TABLE attempts (run_id VARCHAR)")
+    con.execute("INSERT INTO attempts VALUES ('real-run-1')")
+    con.close()
+    with pytest.raises(SystemExit, match="not a demo database"):
+        _seed_module().seed(tmp_path)
+    assert (tmp_path / "results.duckdb").exists()
+
+
+def test_reseeding_a_demo_db_works(tmp_path):
+    seed = _seed_module().seed
+    seed(tmp_path)
+    assert seed(tmp_path).exists()
