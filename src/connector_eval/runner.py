@@ -39,6 +39,7 @@ from connector_eval.types import RunResult
 DEFAULT_PAGE_CAP = 50
 DEFAULT_TIME_CAP_SECONDS = 120.0
 MAX_BODY_CHARS = 200_000  # raw bodies kept per response; enough for any small test page
+MAX_REQUEST_SECONDS = 30.0  # per-request timeout when the manifest sets none
 
 # Text placed in the exception we raise when a cap is hit. Lets us drop the CDK's resulting
 # "stream failed" error, since hitting a cap is a harness decision, not a connector error.
@@ -131,7 +132,12 @@ class _RequestRecorder:
                 raise CapReached(f"{_CAP_MARKER} after {self.pages} requests")
             self.pages += 1
 
-    def after_response(self, request: Any, response: Any) -> None:
+    def request_timeout(self) -> float:
+        """Seconds one request may take: never past the wall-time cap, at least 1 second."""
+        remaining = self.time_cap_seconds - (time.monotonic() - self.started)
+        return max(1.0, min(MAX_REQUEST_SECONDS, remaining))
+
+    def after_response(self, request: Any, response: Any, position: int | None = None) -> None:
         body_text = response.text[:MAX_BODY_CHARS]
         try:
             body: Any = json.loads(body_text)
@@ -146,7 +152,10 @@ class _RequestRecorder:
             "body": body,
         }
         with self._lock:
-            self.responses.append(entry)
+            if position is None:
+                self.responses.append(entry)
+            else:
+                self.responses.insert(position, entry)
 
     @contextlib.contextmanager
     def patched(self) -> Iterator[None]:
@@ -161,6 +170,10 @@ class _RequestRecorder:
         def _send(client, request, request_kwargs, *args, **kwargs):  # type: ignore[no-untyped-def]
             _active_recorder.before_request()
             _record_session_responses(client._session)
+            # Without a timeout, a server that stops answering would hang the whole run,
+            # since the time cap is only checked between requests.
+            if request_kwargs.get("timeout") is None and client._request_timeout is None:
+                request_kwargs = {**request_kwargs, "timeout": _active_recorder.request_timeout()}
             return original(client, request, request_kwargs, *args, **kwargs)
 
         _active_recorder = self
@@ -173,18 +186,34 @@ class _RequestRecorder:
 
 
 _active_recorder: _RequestRecorder | None = None
+_redirects = threading.local()  # depth > 0 while `requests` is following a redirect
 
 
 def _record_session_responses(session: Any) -> None:
-    """Wrap one `requests` session's `send` so every response reaches the active recorder."""
+    """Wrap one `requests` session's `send` so every response reaches the active recorder.
+
+    When a response is a redirect, `requests` calls `session.send` again for each hop, so
+    those nested calls count as requests too (they can hit the cap). The outer call records
+    the first response (the redirect itself), placed before the hops it led to.
+    """
     if getattr(session, "_connector_eval_wrapped", False):
         return
     inner = session.send
 
     def send(request, **kwargs):  # type: ignore[no-untyped-def]
-        response = inner(request, **kwargs)
-        if _active_recorder is not None:
-            _active_recorder.after_response(request, response)
+        recorder = _active_recorder
+        depth = getattr(_redirects, "depth", 0)
+        if recorder is not None and depth > 0:
+            recorder.before_request()
+        position = len(recorder.responses) if recorder is not None else 0
+        _redirects.depth = depth + 1
+        try:
+            response = inner(request, **kwargs)
+        finally:
+            _redirects.depth = depth
+        if recorder is not None:
+            first = response.history[0] if response.history and depth == 0 else response
+            recorder.after_response(first.request or request, first, position)
         return response
 
     session.send = send

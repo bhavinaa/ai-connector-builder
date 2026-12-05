@@ -67,3 +67,90 @@ def test_recorder_enforces_time_cap():
     with pytest.raises(CapReached):
         recorder.before_request()
     assert recorder.hit_time_cap and recorder.pages == 0
+
+
+def _serve(handler_cls):
+    import http.server
+    import threading
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def test_redirect_hops_are_counted_and_recorded_once():
+    import http.server
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            if self.path.startswith("/old"):
+                self.send_response(302)
+                self.send_header("Location", "/new")
+                self.end_headers()
+                return
+            body = b'{"items": [{"id": 1}]}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = _serve(Handler)
+    manifest = {**VALID, "streams": [dict(VALID["streams"][0])]}
+    stream = manifest["streams"][0]
+    stream["retriever"] = {
+        **stream["retriever"],
+        "requester": {
+            "type": "HttpRequester",
+            "url_base": f"http://127.0.0.1:{server.server_port}",
+            "path": "/old",
+        },
+        "record_selector": {
+            "type": "RecordSelector",
+            "extractor": {"type": "DpathExtractor", "field_path": ["items"]},
+        },
+    }
+    try:
+        run = run_manifest(manifest, {})
+        assert run.ok and run.records == [{"id": 1}]
+        assert run.pages_fetched == 2  # the redirect hop counts as a request
+        assert [r["status"] for r in run.responses] == [302, 200]
+
+        capped = run_manifest(manifest, {}, page_cap=1)
+        assert capped.hit_page_cap and capped.records == []
+    finally:
+        server.shutdown()
+
+
+def test_stalled_request_times_out():
+    import http.server
+    import time
+
+    class Slow(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            time.sleep(5)
+
+        def log_message(self, *args):
+            pass
+
+    server = _serve(Slow)
+    manifest = {**VALID, "streams": [dict(VALID["streams"][0])]}
+    stream = manifest["streams"][0]
+    stream["retriever"] = {
+        **stream["retriever"],
+        "requester": {
+            "type": "HttpRequester",
+            "url_base": f"http://127.0.0.1:{server.server_port}",
+            "path": "/s",
+        },
+    }
+    try:
+        started = time.monotonic()
+        run = run_manifest(manifest, {}, time_cap_seconds=1)
+        assert time.monotonic() - started < 4.5  # not stuck for the full 5 s sleep
+        assert not run.records
+    finally:
+        server.shutdown()
