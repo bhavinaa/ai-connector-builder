@@ -89,8 +89,11 @@ general claims.
 **In:**
 - REST + JSON APIs with no auth or API key/token auth.
 - One stream (endpoint) per target, full refresh only, Levels 0–3, plus trust checks (H5).
-- **10 eval targets**: 5 real public APIs (2 easy, 2 medium, 1 hard) and 5 mock API variants
-  (one per pagination style, plus perturbed clones of popular APIs).
+- **10 business eval targets** (DD-25) across payments, CRM, support, e-commerce, dev tools and
+  internal APIs: 3 well-known APIs in Airbyte's catalog (Stripe, HubSpot, GitHub), 2 long-tail
+  APIs outside it (Lemon Squeezy, Attio), and 5 mocks (clones of Stripe, HubSpot, Shopify and
+  Zendesk with renamed fields, plus a simulated internal company API). All 4 pagination styles
+  are covered.
 - 3 models: 2 open-weight (free tiers) + 1 cheap closed baseline (pending decision).
 - Zero-shot vs few-shot (never using the target's own reference manifest); up to 3 repair
   attempts; 3 repeats per configuration.

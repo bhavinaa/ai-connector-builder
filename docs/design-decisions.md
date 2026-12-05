@@ -2,7 +2,8 @@
 
 Each entry: the decision, options considered, the choice, and why. Status is **Accepted** or
 **Pending** (needs owner sign-off). v2 adds DD-16 to DD-24 and revises DD-04, DD-05, DD-08 and
-DD-15 after a 3-reviewer plan review (Stripe, Google, Anthropic data/ML engineer personas).
+DD-15 after a 3-reviewer plan review (Stripe, Google, Anthropic data/ML engineer personas). DD-25
+sets the eval lineup and settles DD-15.
 
 ---
 
@@ -75,8 +76,8 @@ how errors appear in the message stream, and the manifest schema version.
 
 ### DD-16: Add a local mock API to the eval set
 **Status:** Accepted
-**Choice:** A FastAPI app provides 5 of 10 targets: one per pagination style (offset, page
-number, cursor, link header) plus perturbed clones of popular APIs.
+**Choice:** A FastAPI app provides 5 of 10 targets (see DD-25): perturbed clones of popular
+business APIs plus one simulated internal company API, covering all 4 pagination styles.
 **Why:** Stable, exact ground truth; deliberate pagination edge cases; unmemorized targets; a
 cheap path to Levels 4–5 later. Real APIs remain for realism.
 
@@ -127,6 +128,34 @@ demo stretch.
 **Why:** The dashboard was the lowest-value use of 5 weeks; the time goes to trust checks and
 the mock API.
 
+### DD-25: Eval lineup = business APIs data teams actually sync
+**Status:** Accepted
+**Options:** (a) easy public toy APIs (PokeAPI, JSONPlaceholder); (b) only popular SaaS APIs;
+(c) a mix of well-known SaaS, long-tail SaaS, and mock clones of business APIs.
+**Choice:** (c). Toy APIs are used only in the week-1 tooling spike.
+
+| Group | Target | Category | Pagination | Role |
+|---|---|---|---|---|
+| Well-known (in Airbyte catalog) | Stripe (test mode) | Payments | Cursor | Hard + memorized; large spec tests trimming |
+| Well-known | HubSpot (free developer account) | CRM | Cursor | Top data-team source; nested properties |
+| Well-known | GitHub | Dev tools | Link header | Token auth; different pagination style |
+| Long tail (not in catalog) | Lemon Squeezy (test mode) | Billing | Page number | Real business API, likely unmemorized |
+| Long tail | Attio | CRM | Offset | Modern CRM outside Airbyte's catalog |
+| Mock | Stripe-like billing clone | Payments | Cursor | Same difficulty as Stripe, renamed fields (H4) |
+| Mock | HubSpot-like CRM clone | CRM | Cursor | Same idea for CRM (H4) |
+| Mock | Shopify-like orders | E-commerce | Link header | E-commerce without a partner account |
+| Mock | Zendesk-like tickets | Support | Offset | Support coverage |
+| Mock | Internal company API | Internal | Continuation token | Custom auth header, nested data path |
+
+**Why:** Toy APIs say nothing about connectors data teams pay for. A catalog check found 24 of
+26 well-known SaaS tools already have Airbyte connectors, so the real long tail is lesser-known
+SaaS and internal APIs. This lineup covers 5 business categories and all 4 pagination styles,
+and enables a well-known vs. long-tail vs. unseen comparison. For in-catalog APIs, Airbyte's
+production manifest is a second expert reference alongside ours.
+**To verify in week 1:** Lemon Squeezy and Attio free/test access, terms of use, and that each
+endpoint can return at least 3 pages of seeded test data. Swap for another long-tail business
+API if either fails.
+
 ---
 
 ### DD-12: Give the model the target endpoint vs. let it choose
@@ -144,7 +173,7 @@ daily request limits against about 180 trials × up to 5 calls each; a small cre
 needed.
 
 ### DD-15: Hard-tier API (revised)
-**Status:** Pending
-**Recommendation:** Keep Stripe test mode but label it "memorized-hard" (it's in Airbyte's
+**Status:** Accepted (settled by DD-25)
+**Choice:** Keep Stripe test mode but label it "memorized-hard" (it's in Airbyte's
 catalog and widely known), and pair it with a lesser-known cursor-paginated API. Stripe's large
 spec also makes spec trimming a real test.

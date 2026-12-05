@@ -35,8 +35,8 @@ apis/<name>.yaml ──► [Ingest + trim spec] ──► docs text (logged)
 
 | Component | Responsibility | Location |
 |-----------|----------------|----------|
-| API configs | One YAML per target: docs source, auth, target endpoint, tier, `in_airbyte_catalog`, `is_mock`, **expected facts** (base URL, auth type, pagination style, record path, cursor field) | `apis/` |
-| Mock API | Local FastAPI app serving synthetic data with configurable pagination (offset, page number, cursor, link header), invented field names, perturbed clones of popular APIs, and (phase 2) injectable 429/5xx errors | `mock_api/` |
+| API configs | One YAML per target: docs source, auth, target endpoint, group (well-known, long-tail, mock), business category, `in_airbyte_catalog`, `is_mock`, **expected facts** (base URL, auth type, pagination style, record path, cursor field) | `apis/` |
+| Mock API | Local FastAPI app serving synthetic data with configurable pagination (offset, page number, cursor, link header), invented field names, perturbed clones of Stripe/HubSpot/Shopify/Zendesk, a simulated internal company API, and (phase 2) injectable 429/5xx errors | `mock_api/` |
 | Ground truth | Script that queries each target directly (no AI) and snapshots expected record IDs, count, and spot-check values; validated against the reference manifest | `src/scoring/ground_truth.py`, `ground_truth/` |
 | Reference manifests | A hand-built manifest for every target: proves solvability and is used for fix-effort scoring and few-shot examples | `reference_connectors/` |
 | Model adapters | One interface `complete(prompt, model) -> Completion` (text, tokens, latency, resolved model ID) | `src/models/` |
@@ -120,7 +120,7 @@ the ground-truth `silent` label, per signal and combined.
 
 ## 7. Results schema (one row per attempt)
 
-`run_id, trial_id, timestamp, api_name, tier, is_mock, in_airbyte_catalog, model, provider,
+`run_id, trial_id, timestamp, api_name, api_group, category, is_mock, in_airbyte_catalog, model, provider,
 resolved_model_id, temperature, context_mode, few_shot_examples, docs_format, spec_tokens,
 repeat_index, attempt_number, prompt_version, cdk_version, manifest_path, facts_score,
 level_reached, level_0..level_3, failure_causes, visibility, error_message, records_returned,
