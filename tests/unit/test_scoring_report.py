@@ -53,14 +53,59 @@ def test_handles_json_text_causes_and_tiny_db(tmp_path):
     )
     sig = json.dumps({"duplicates": True, "no_terminal_page": False})
     clean = json.dumps({"duplicates": False, "no_terminal_page": False})
-    con.executemany("INSERT INTO results VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
-        ["r", "t1", 1, "a", "mock", "m1", "zero_shot", 0, True, '["auth"]', "loud", clean,
-         False, 2],
-        ["r", "t1", 2, "a", "mock", "m1", "zero_shot", 2, True, '["pagination"]', "silent",
-         sig, True, 1],
-        ["r", "t2", 1, "b", "well_known", "m1", "few_shot", 3, True, "[]", None, clean,
-         False, 0],
-    ])
+    con.executemany(
+        "INSERT INTO results VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        [
+            [
+                "r",
+                "t1",
+                1,
+                "a",
+                "mock",
+                "m1",
+                "zero_shot",
+                0,
+                True,
+                '["auth"]',
+                "loud",
+                clean,
+                False,
+                2,
+            ],
+            [
+                "r",
+                "t1",
+                2,
+                "a",
+                "mock",
+                "m1",
+                "zero_shot",
+                2,
+                True,
+                '["pagination"]',
+                "silent",
+                sig,
+                True,
+                1,
+            ],
+            [
+                "r",
+                "t2",
+                1,
+                "b",
+                "well_known",
+                "m1",
+                "few_shot",
+                3,
+                True,
+                "[]",
+                None,
+                clean,
+                False,
+                0,
+            ],
+        ],
+    )
     con.close()
     df = load_final_attempts(db)
     assert sorted(df["level_reached"]) == [2, 3]

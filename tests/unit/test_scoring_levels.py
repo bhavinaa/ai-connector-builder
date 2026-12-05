@@ -125,10 +125,12 @@ def test_wrong_records_selected_is_record_selection():
 
 def test_added_field_that_is_always_null_is_hallucinated():
     manifest = make_manifest()
-    manifest["streams"][0]["transformations"] = [{
-        "type": "AddFields",
-        "fields": [{"path": ["currency"], "value": "{{ record['currency_code'] }}"}],
-    }]
+    manifest["streams"][0]["transformations"] = [
+        {
+            "type": "AddFields",
+            "fields": [{"path": ["currency"], "value": "{{ record['currency_code'] }}"}],
+        }
+    ]
     run = make_run()
     for record in run.records:
         record["currency"] = None

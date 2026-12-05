@@ -23,35 +23,79 @@ API_KEY = "test-key"
 # doesn't exist yet.
 _CONTRACT = {
     "mock_billing": dict(
-        endpoint="/billing/v1/patrons", stream="patrons", auth="bearer", header=None,
-        style="cursor", path=["entries"], pk="patron_ref", cursor="patron_ref",
-        fields={"patron_ref": "string", "amount_minor": "integer",
-                "signup_epoch": "integer", "standing": "string"},
+        endpoint="/billing/v1/patrons",
+        stream="patrons",
+        auth="bearer",
+        header=None,
+        style="cursor",
+        path=["entries"],
+        pk="patron_ref",
+        cursor="patron_ref",
+        fields={
+            "patron_ref": "string",
+            "amount_minor": "integer",
+            "signup_epoch": "integer",
+            "standing": "string",
+        },
     ),
     "mock_crm": dict(
-        endpoint="/crm/v3/objects/accounts", stream="accounts", auth="bearer", header=None,
-        style="cursor", path=["items"], pk="uid", cursor="resume",
+        endpoint="/crm/v3/objects/accounts",
+        stream="accounts",
+        auth="bearer",
+        header=None,
+        style="cursor",
+        path=["items"],
+        pk="uid",
+        cursor="resume",
         fields={"uid": "string", "props": "object", "created_iso": "string"},
     ),
     "mock_orders": dict(
-        endpoint="/shop/api/purchases.json", stream="purchases", auth="api_key_header",
-        header="X-Shop-Token", style="link_header", path=["purchases"], pk="purchase_no",
+        endpoint="/shop/api/purchases.json",
+        stream="purchases",
+        auth="api_key_header",
+        header="X-Shop-Token",
+        style="link_header",
+        path=["purchases"],
+        pk="purchase_no",
         cursor=None,
-        fields={"purchase_no": "integer", "total_str": "string",
-                "buyer_email": "string", "placed": "string"},
+        fields={
+            "purchase_no": "integer",
+            "total_str": "string",
+            "buyer_email": "string",
+            "placed": "string",
+        },
     ),
     "mock_tickets": dict(
-        endpoint="/helpdesk/api/cases", stream="cases", auth="api_key_header",
-        header="X-Helpdesk-Key", style="offset", path=["cases"], pk="case_key", cursor=None,
-        fields={"case_key": "string", "headline": "string",
-                "urgency": "integer", "opened_at": "string"},
+        endpoint="/helpdesk/api/cases",
+        stream="cases",
+        auth="api_key_header",
+        header="X-Helpdesk-Key",
+        style="offset",
+        path=["cases"],
+        pk="case_key",
+        cursor=None,
+        fields={
+            "case_key": "string",
+            "headline": "string",
+            "urgency": "integer",
+            "opened_at": "string",
+        },
     ),
     "mock_internal": dict(
-        endpoint="/internal/v2/reports/shipments", stream="shipments",
-        auth="api_key_header", header="X-Internal-Auth", style="cursor",
-        path=["result", "payload", "rows"], pk="shipment_uuid", cursor="continuation_token",
-        fields={"shipment_uuid": "string", "weight_g": "integer",
-                "dest_code": "string", "shipped_ts": "integer"},
+        endpoint="/internal/v2/reports/shipments",
+        stream="shipments",
+        auth="api_key_header",
+        header="X-Internal-Auth",
+        style="cursor",
+        path=["result", "payload", "rows"],
+        pk="shipment_uuid",
+        cursor="continuation_token",
+        fields={
+            "shipment_uuid": "string",
+            "weight_g": "integer",
+            "dest_code": "string",
+            "shipped_ts": "integer",
+        },
     ),
 }
 MOCK_TARGETS = sorted(_CONTRACT)
@@ -64,12 +108,23 @@ def load_config(name: str) -> ApiConfig:
         return ApiConfig.load(path)
     c = _CONTRACT[name]
     return ApiConfig(
-        name=name, group="mock", category="mock", is_mock=True, in_airbyte_catalog=False,
-        docs_path=f"apis/docs/{name}.md", endpoint=c["endpoint"], stream_name=c["stream"],
-        page_size=5, query_params={},
+        name=name,
+        group="mock",
+        category="mock",
+        is_mock=True,
+        in_airbyte_catalog=False,
+        docs_path=f"apis/docs/{name}.md",
+        endpoint=c["endpoint"],
+        stream_name=c["stream"],
+        page_size=5,
+        query_params={},
         expected=ExpectedFacts(
-            base_url=DEFAULT_MOCK_URL, auth_type=c["auth"], pagination_style=c["style"],
-            record_path=c["path"], primary_key=c["pk"], auth_header=c["header"],
+            base_url=DEFAULT_MOCK_URL,
+            auth_type=c["auth"],
+            pagination_style=c["style"],
+            record_path=c["path"],
+            primary_key=c["pk"],
+            auth_header=c["header"],
             cursor_field=c["cursor"],
         ),
     )
@@ -144,8 +199,13 @@ def load_ground_truth(base_url: str, name: str) -> GroundTruth:
         for r in (records[0], records[len(records) // 2], records[-1])
     }
     return GroundTruth(
-        api_name=name, ids=[str(r[pk]) for r in records], count=len(records),
-        pages_expected=pages, spot_checks=spot, required_fields=fields, collected_at="derived",
+        api_name=name,
+        ids=[str(r[pk]) for r in records],
+        count=len(records),
+        pages_expected=pages,
+        spot_checks=spot,
+        required_fields=fields,
+        collected_at="derived",
     )
 
 
@@ -156,8 +216,13 @@ def mock_url(request) -> str:
     Uses the mock fixture from tests/conftest.py if one exists, else a server already running
     at $MOCK_API_URL. Skips when neither is available.
     """
-    for fixture_name in ("mock_api", "mock_api_server", "mock_server", "mock_api_url",
-                         "mock_base_url"):
+    for fixture_name in (
+        "mock_api",
+        "mock_api_server",
+        "mock_server",
+        "mock_api_url",
+        "mock_base_url",
+    ):
         try:
             value = request.getfixturevalue(fixture_name)
         except pytest.FixtureLookupError:
@@ -194,8 +259,12 @@ def capture_http():
         except ValueError:
             body = resp.text
         captured.append(
-            {"url": req.url, "status": resp.status_code, "headers": dict(resp.headers),
-             "body": body}
+            {
+                "url": req.url,
+                "status": resp.status_code,
+                "headers": dict(resp.headers),
+                "body": body,
+            }
         )
         return resp
 

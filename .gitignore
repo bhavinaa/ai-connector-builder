@@ -8,3 +8,4 @@ runs/
 results.duckdb
 *.duckdb.wal
 .cache/
+/results/

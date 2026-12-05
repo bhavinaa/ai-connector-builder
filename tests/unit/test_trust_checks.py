@@ -29,8 +29,12 @@ def test_no_paginator_with_more_pages():
     run = make_run(ids=IDS[:5], last_has_more=True)
     fired, result = _fired(run, manifest)
     assert result.flagged
-    assert {"pagination_expected_but_absent", "no_terminal_page", "suspicious_count",
-            "facts_manifest_disagree"} <= set(fired)
+    assert {
+        "pagination_expected_but_absent",
+        "no_terminal_page",
+        "suspicious_count",
+        "facts_manifest_disagree",
+    } <= set(fired)
 
 
 def test_no_paginator_detected_from_responses_without_facts():
@@ -124,9 +128,9 @@ def test_page_records_finds_nested_list():
 
 def test_precision_recall():
     rows = [
-        ({"a": True, "b": False}, True),   # a: TP
+        ({"a": True, "b": False}, True),  # a: TP
         ({"a": True, "b": False}, False),  # a: FP
-        ({"a": False, "b": True}, True),   # b: TP
+        ({"a": False, "b": True}, True),  # b: TP
         ({"a": False, "b": False}, True),  # missed by both
         ({"a": False, "b": False}, False),
     ]
